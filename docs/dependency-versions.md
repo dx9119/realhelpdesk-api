@@ -38,7 +38,7 @@
 |---|---|---|
 | Spring Security | 7.1.1 | Фильтры запросов, методная безопасность, авторизация по ролям |
 | Keycloak | 26.6 (image) | Внешний OAuth2 / OIDC-провайдер; в dev поднимается compose (профиль `local-tools`) |
-| JJWT (api / impl / jackson) | 0.13.0 | Подпись и проверка токенов капчи (`CaptchaTokenService`) |
+| JJWT (api / impl / jackson) | 0.13.0 | Подпись и проверка токенов капчи (`CaptchaTokenService`); `jjwt-jackson` — сериализация claims через Jackson 2 (Jackson 3-модуля у JJWT нет) |
 | Nimbus JOSE+JWT | 10.9.1 | JOSE/JWT для Spring Security OAuth2 |
 | BouncyCastle | 1.85 | Крипто-провайдер; поднят с транзитивного 1.81 (CVE, требование trivy) |
 | Caffeine | 3.2.4 | Хранилище одноразовых id капчи (ограниченный размер + TTL) |

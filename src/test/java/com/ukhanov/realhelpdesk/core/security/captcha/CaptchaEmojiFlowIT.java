@@ -22,8 +22,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import com.ukhanov.realhelpdesk.AbstractIntegrationTest;
@@ -32,6 +30,9 @@ import com.ukhanov.realhelpdesk.core.security.captcha.dto.ChallengeResponse;
 import com.ukhanov.realhelpdesk.core.security.captcha.utils.PowHash;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Сквозной поток эскалации на эмодзи-уровень по реальному HTTP: провалы с разных IP одной подсети доводят риск до
@@ -102,7 +103,7 @@ class CaptchaEmojiFlowIT extends AbstractIntegrationTest {
         HttpResponse<String> wrong = solveEmoji(challenge.jwt(), List.of(0, 1));
         List<Integer> answer = correctAnswer(challenge);
         HttpResponse<String> solved = solveEmoji(challenge.jwt(), answer);
-        String token = JSON.readTree(solved.body()).get("captchaToken").asText();
+        String token = JSON.readTree(solved.body()).get("captchaToken").asString();
         HttpResponse<String> sendCode = sendCode(token);
 
         // then
@@ -146,14 +147,14 @@ class CaptchaEmojiFlowIT extends AbstractIntegrationTest {
                     "{\"action\":\"" + ACTION_EMAIL_CODE + "\"}", offender);
             assertThat(challenge.statusCode()).isEqualTo(200);
             JsonNode body = JSON.readTree(challenge.body());
-            String jwt = body.get("challengeId").asText();
+            String jwt = body.get("challengeId").asString();
 
             String solveBody;
-            if (ChallengeResponse.TYPE_EMOJI.equals(body.get("type").asText())) {
+            if (ChallengeResponse.TYPE_EMOJI.equals(body.get("type").asString())) {
                 // эмодзи-задание: пустой ответ никогда не верный
                 solveBody = "{\"challengeId\":\"" + jwt + "\"}";
             } else {
-                String nonce = nonceThatDoesNotSolve(body.get("params").get("salt").asText(),
+                String nonce = nonceThatDoesNotSolve(body.get("params").get("salt").asString(),
                         body.get("params").get("difficulty").asInt());
                 solveBody = "{\"challengeId\":\"" + jwt + "\",\"nonce\":\"" + nonce + "\"}";
             }
@@ -178,15 +179,15 @@ class CaptchaEmojiFlowIT extends AbstractIntegrationTest {
         HttpResponse<String> response = post("/api/v1/captcha/challenge", "{\"action\":\"" + action + "\"}", CLIENT_IP);
         assertThat(response.statusCode()).as("challenge выдаётся").isEqualTo(200);
         JsonNode body = JSON.readTree(response.body());
-        assertThat(body.get("type").asText()).as("рискованный IP получает эмодзи-задание")
+        assertThat(body.get("type").asString()).as("рискованный IP получает эмодзи-задание")
                 .isEqualTo(ChallengeResponse.TYPE_EMOJI);
 
-        String jwt = body.get("challengeId").asText();
+        String jwt = body.get("challengeId").asString();
         JsonNode claims = jwtPayload(jwt);
         List<String> cells = new ArrayList<>();
-        body.get("params").get("cells").forEach(cell -> cells.add(cell.asText()));
-        return new EmojiChallenge(jwt, claims.get("cid").asText(), body.get("params").get("prompt").asText(), cells,
-                claims.get("ah").asText());
+        body.get("params").get("cells").forEach(cell -> cells.add(cell.asString()));
+        return new EmojiChallenge(jwt, claims.get("cid").asString(), body.get("params").get("prompt").asString(), cells,
+                claims.get("ah").asString());
     }
 
     /**
@@ -258,7 +259,7 @@ class CaptchaEmojiFlowIT extends AbstractIntegrationTest {
     }
 
     private String code(HttpResponse<String> response) throws Exception {
-        return JSON.readTree(response.body()).path("code").asText(null);
+        return JSON.readTree(response.body()).path("code").asString(null);
     }
 
     private HttpResponse<String> post(String path, String json, String clientIp) throws Exception {

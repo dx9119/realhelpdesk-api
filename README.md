@@ -30,8 +30,8 @@ REST API системы управления заявками. Предоста�
 | Spring Boot | 4.1.1 | Каркас приложения, авто-конфигурация, management-контур |
 | Spring Framework | 7.0.9 | DI-контейнер, WebMVC, транзакции, JDBC |
 | Tomcat (embedded) | 11.0.25 | Servlet-контейнер REST API; патч 11.0.24→11.0.25 — требование trivy (CRITICAL/HIGH) |
-| Jackson 2 (core / databind / annotations) | 2.21.7 | JSON: сериализация DTO, чтение тел запросов, JWT |
-| Jackson 3 (`tools.jackson`) | 3.1.7 | JSON для Actuator и внутренних конвертеров Boot 4 |
+| Jackson 3 (`tools.jackson`) | 3.1.7 | JSON приложения: DTO, тела запросов, Actuator, `ObjectMapper` в коде |
+| Jackson 2 (annotations / core / databind) | 2.21.7 | Аннотации (`@JsonIgnore`, `@JsonProperty`, `@JsonInclude`) — общий артефакт, на который опирается Jackson 3; core/databind — только транзитивно (swagger-core, MinIO, jjwt-jackson) |
 | SnakeYAML | 2.6 | YAML-конфигурации (Spring, OTel и др.) |
 
 Все версии используемых библиотек — на странице

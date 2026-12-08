@@ -15,8 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import com.ukhanov.realhelpdesk.AbstractIntegrationTest;
@@ -25,6 +23,9 @@ import com.ukhanov.realhelpdesk.core.security.captcha.dto.ChallengeResponse;
 import com.ukhanov.realhelpdesk.core.security.captcha.utils.PowHash;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Сквозной поток PoW-капчи по реальному HTTP: challenge → решение в тесте (тот же PowHash, что на сервере) → solve →
@@ -175,8 +176,8 @@ class CaptchaFlowIT extends AbstractIntegrationTest {
         HttpResponse<String> response = post("/api/v1/captcha/challenge", "{\"action\":\"" + action + "\"}", null);
         assertThat(response.statusCode()).as("challenge выдаётся").isEqualTo(200);
         JsonNode body = JSON.readTree(response.body());
-        assertThat(body.get("type").asText()).isEqualTo(ChallengeResponse.TYPE_POW);
-        return new Challenge(body.get("challengeId").asText(), body.get("params").get("salt").asText(),
+        assertThat(body.get("type").asString()).isEqualTo(ChallengeResponse.TYPE_POW);
+        return new Challenge(body.get("challengeId").asString(), body.get("params").get("salt").asString(),
                 body.get("params").get("difficulty").asInt());
     }
 
@@ -193,7 +194,7 @@ class CaptchaFlowIT extends AbstractIntegrationTest {
         HttpResponse<String> response = post("/api/v1/captcha/solve",
                 "{\"challengeId\":\"" + challenge.jwt() + "\",\"nonce\":\"" + nonce + "\"}", null);
         assertThat(response.statusCode()).as("solve принимает верное решение: %s", response.body()).isEqualTo(200);
-        return JSON.readTree(response.body()).get("captchaToken").asText();
+        return JSON.readTree(response.body()).get("captchaToken").asString();
     }
 
     /** Не-решение подбирается детерминированно — без шанса случайно набрать нули. */
@@ -221,7 +222,7 @@ class CaptchaFlowIT extends AbstractIntegrationTest {
     }
 
     private String code(HttpResponse<String> response) throws Exception {
-        return JSON.readTree(response.body()).path("code").asText(null);
+        return JSON.readTree(response.body()).path("code").asString(null);
     }
 
     private HttpResponse<String> post(String path, String json, String bearer) throws Exception {
