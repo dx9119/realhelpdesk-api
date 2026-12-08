@@ -1,0 +1,52 @@
+# Vault для локального стенда (профиль vault).
+#
+# Отдельный файл, а не сервис в docker-compose.yaml: основной compose валится
+# на обязательных ${DB_PASSWORD:?} до того, как vault-render создаст
+# infrastructure/.env.runtime. Поэтому make vault-up поднимает Vault только
+# этим файлом, а остальной стек — уже с --env-file .env.runtime.
+#
+# Проект и сеть совпадают с основным compose: Vault попадает в realhelpdesk_backend,
+# тома/контейнеры живут в проекте realhelpdesk.
+name: realhelpdesk
+
+networks:
+  backend:
+    name: realhelpdesk_backend
+
+volumes:
+  vault_data:
+
+services:
+  vault:
+    profiles: [vault]
+    # Версия закреплена: обновление — осознанная правка с ревью, не latest.
+    image: hashicorp/vault:2.2.2
+    # Официальный образ работает не от root; файловый том создаётся Docker'ом
+    # root-овым. Для локального file storage проще запустить сервер от root,
+    # чем чинить владельца тома в entrypoint. В прод-конфигурации так нельзя.
+    user: "0:0"
+    cap_add:
+      # mlock отключён в vault.hcl (disable_mlock), но capability оставлена:
+      # без неё Vault предупреждает о рисках и не даёт включить mlock позже.
+      - IPC_LOCK
+    mem_limit: 256m
+    ports:
+      # Только loopback: UI/API — http://127.0.0.1:8200/ui.
+      - "127.0.0.1:${VAULT_PORT:-8200}:8200"
+    environment:
+      # Адрес API внутри контейнера; наружу — loopback-публикация выше.
+      VAULT_ADDR: "http://127.0.0.1:8200"
+    volumes:
+      - ./vault/vault.hcl:/vault/config/vault.hcl:ro
+      - ./vault/policies:/vault/config/policies:ro
+      # file storage: секреты переживают рестарт и сохраняются в томе.
+      - vault_data:/vault/file
+    command: ["server", "-config=/vault/config/vault.hcl"]
+    restart: unless-stopped
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

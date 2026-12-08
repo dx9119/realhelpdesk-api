@@ -19,10 +19,9 @@ BASE=${BASE:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
 REALM=${REALM:-realhelpdesk}
 CLIENT=${CLIENT:-realhelpdesk-api}
-USER_EMAIL=${USER_EMAIL:-user@example.com}
-USER_PASS=${USER_PASS:-user-pass}
-OPER_EMAIL=${OPER_EMAIL:-operator@example.com}
-OPER_PASS=${OPER_PASS:-operator-pass}
+# Креды тестовых пользователей — из Vault (см. scripts/e2e-credentials.sh).
+# shellcheck source=e2e-credentials.sh
+source "$(dirname "$0")/e2e-credentials.sh"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

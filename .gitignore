@@ -57,6 +57,11 @@ application-local.properties
 
 # Локальные секреты (шаблон — infrastructure/.env.dev.example)
 infrastructure/.env
+# Артефакты Vault: bootstrap-токены и render-файлы секретов (шаблоны не нужны —
+# их генерируют scripts/vault/*.sh)
+infrastructure/.vault/
+infrastructure/.env.runtime
+infrastructure/.env.vault
 
 # Файлы Docker (если не коммитите образы)
 # Dockerfile.local

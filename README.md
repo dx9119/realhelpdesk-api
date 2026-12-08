@@ -43,8 +43,8 @@ REST API системы управления заявками. Предоста�
 инфраструктура и наблюдаемость. Java 25 и Maven нужны для сборки и запуска.
 
 ```
-Подготовка → .env (make env) → секреты в .env
-  ├─ Инфраструктура: make dev-run (postgres, minio, smtp4dev, Keycloak, Mimir/Tempo/OTel)
+Подготовка → .env (make env) → секреты в Vault (make dev-run)
+  ├─ Инфраструктура: make dev-run (Vault, postgres, minio, smtp4dev, Keycloak, Mimir/Tempo/OTel)
   ├─ Приложение на хосте: make run-local (токены выпускает Keycloak) / IDEA
   ├─ Тесты: make verify (хост) / make e2e-all (поднятый стек)
   └─ Нагрузка: make load-full (k6)
@@ -250,9 +250,9 @@ E2E-цели не поднимают и не пересобирают конте
 
 Основной `src/main/resources/application.properties` — схема `${VAR}` /
 `${VAR:default}` (инвариант проверяет `ApplicationConfigSchemaTest`): несекретные
-настройки имеют дефолты в схеме, без дефолта остались только секреты и
-специфичные для среды ключи — без `infrastructure/.env` контекст Spring не
-стартует. `src/test/resources/application.properties` затеняет его (профиль
+настройки имеют дефолты в схеме, без дефолта остались только секреты (приложение
+читает их из Vault) и специфичные для среды ключи — без `infrastructure/.env` и
+доступного Vault контекст Spring не стартует. `src/test/resources/application.properties` затеняет его (профиль
 здесь не активируется), а `src/test/resources/application-test.properties`
 задаёт то, без чего интеграционный контекст не поднимается:
 

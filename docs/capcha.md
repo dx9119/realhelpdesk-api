@@ -119,7 +119,7 @@ challenge и токена плюс минута).
 | Переменная | Назначение | Диапазон / дефолт |
 |---|---|---|
 | `CAPTCHA_ENABLED` | Включение проверки токена; `false` — fail-open | дефолт `false`; включается явным `true` |
-| `CAPTCHA_HMAC_SECRET` | Секрет подписи challenge и токенов | ≥ 32 байт, генерируется `make env` |
+| `CAPTCHA_HMAC_SECRET` | Секрет подписи challenge и токенов | ≥ 32 байт; генерирует `make vault-seed`, читается из Vault |
 | `CAPTCHA_POW_DIFFICULTY` | Число ведущих нулевых бит SHA-256 | 1..26, дефолт 18 |
 | `CAPTCHA_CHALLENGE_TTL_SECONDS` | Срок жизни задания | дефолт 300 |
 | `CAPTCHA_TOKEN_TTL_SECONDS` | Срок жизни выданного токена | дефолт 300 |

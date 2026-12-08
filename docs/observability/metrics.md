@@ -103,7 +103,7 @@ PrometheusNaming срезает суффикс `.created` — OpenMetrics рез
 
 ```bash
 # после логина и создания заявки/сообщения/вложения и отправки письма
-# (креды скрейпа — METRICS_USER и METRICS_PASSWORD из infrastructure/.env)
+# (креды скрейпа — METRICS_USER/METRICS_PASSWORD из infrastructure/.env.runtime)
 curl -s -u "$METRICS_USER:$METRICS_PASSWORD" localhost:8081/actuator/prometheus \
   | grep -E 'tickets_total|tickets_status_transitions|tickets_open|tickets_time_to|attachments_|mail_sent|email_template_sent'
 ```

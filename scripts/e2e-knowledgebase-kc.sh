@@ -20,9 +20,8 @@
 # SPRING_PROFILES_ACTIVE=dev,host (make run-local), docker для psql.
 # Перед прогоном удаляет артефакты прошлых прогонов (категории, статьи и портал
 # с префиксом kc-kb) — прогон идемпотентен.
-# Использует существующих пользователей realm:
-#   user@example.com / user-pass
-#   operator@example.com / operator-pass
+# Использует существующих пользователей realm; пароли — из Vault
+# (scripts/e2e-credentials.sh).
 
 set -u
 
@@ -133,10 +132,9 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$KEYCLOAK/realms/$REALM/.well-kn
 fi
 echo "  OK   discovery realm'а доступен"
 
-USER_EMAIL="user@example.com"
-USER_PASS="user-pass"
-OPER_EMAIL="operator@example.com"
-OPER_PASS="operator-pass"
+# Креды тестовых пользователей — из Vault (см. scripts/e2e-credentials.sh).
+# shellcheck source=e2e-credentials.sh
+source "$(dirname "$0")/e2e-credentials.sh"
 
 USER_TOKEN=$(kc_token "$USER_EMAIL" "$USER_PASS")
 [ -n "$USER_TOKEN" ] || { echo "  FAIL токен $USER_EMAIL не выдан"; exit 1; }

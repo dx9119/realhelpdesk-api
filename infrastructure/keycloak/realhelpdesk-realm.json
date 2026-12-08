@@ -70,13 +70,6 @@
       "enabled": true,
       "firstName": "Иван",
       "lastName": "Пользователь",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "user-pass",
-          "temporary": false
-        }
-      ],
       "realmRoles": ["default-roles-realhelpdesk", "ROLE_USER"]
     },
     {
@@ -86,13 +79,6 @@
       "enabled": true,
       "firstName": "Ольга",
       "lastName": "Оператор",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "operator-pass",
-          "temporary": false
-        }
-      ],
       "realmRoles": ["default-roles-realhelpdesk", "ROLE_OPERATOR"]
     }
   ],

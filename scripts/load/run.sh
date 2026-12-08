@@ -18,8 +18,21 @@
 #   DURATION    — длительность прогона, например 5m / 30s (по умолчанию 5m)
 #   THINK_TIME  — пауза между итерациями, сек (по умолчанию 1)
 #   RESET_LIMITS=1 — сбросить in-memory счётчики рейт-лимитов через dev-эндпоинт
+#
+# KEYCLOAK_ADMIN_PASSWORD для Admin API берётся из Vault (infrastructure/.env.runtime).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+
+# Секреты стенда (KEYCLOAK_ADMIN_PASSWORD) приходят из Vault: vault-render
+# пишет их в infrastructure/.env.runtime. Явное значение окружения
+# приоритетнее файла, поэтому его сохраняют до загрузки.
+# shellcheck source=../dev/dotenv.sh
+source scripts/dev/dotenv.sh
+KEYCLOAK_ADMIN_PASSWORD_OVERRIDE="${KEYCLOAK_ADMIN_PASSWORD:-}"
+load_dotenv_if_exists infrastructure/.env
+load_dotenv_if_exists infrastructure/.env.runtime
+KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD_OVERRIDE:-${KEYCLOAK_ADMIN_PASSWORD:-admin}}"
+unset KEYCLOAK_ADMIN_PASSWORD_OVERRIDE
 
 POOL_SIZE=${POOL_SIZE:-8}
 RUN_ID=${RUN_ID:-$(date +%s)}
@@ -30,8 +43,14 @@ BASE=${BASE:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:${KEYCLOAK_PORT:-8180}}
 REALM=${REALM:-realhelpdesk}
 # Приложение — на хосте, поэтому из compose-цепочки исключён профиль app:
-# здесь только инфраструктура и k6.
-COMPOSE="docker compose -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.load.yaml -f infrastructure/docker-compose.override.yaml --profile infra --profile local-tools --profile load"
+# здесь только инфраструктура и k6. Секреты для интерполяции ${VAR:?} — из
+# render-файла (тот же приём, что COMPOSE_ENV в Makefile), иначе compose не
+# парсится: обязательных секретов в infrastructure/.env больше нет.
+COMPOSE_ENV_FILE=""
+if [ -f infrastructure/.env.runtime ]; then
+  COMPOSE_ENV_FILE="--env-file infrastructure/.env.runtime"
+fi
+COMPOSE="docker compose $COMPOSE_ENV_FILE -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.load.yaml -f infrastructure/docker-compose.override.yaml --profile infra --profile local-tools --profile load"
 
 if [ "${RESET_LIMITS:-0}" = "1" ]; then
   echo "── RESET_LIMITS=1: сброс счётчиков рейт-лимитов (dev-эндпоинт)"

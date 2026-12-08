@@ -12,11 +12,18 @@ E2E_DIR ?= scripts
 # obs — наблюдаемость (mimir, tempo, otel-collector, alloy),
 # load — k6. Цепочки подключают docker-compose.override.yaml: он публикует
 # порты БД/MinIO на loopback хоста (для IDEA/psql/MinIO-консоли/приложения).
-COMPOSE ?= docker compose -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.override.yaml
+# Секреты compose берёт из infrastructure/.env.runtime (собирает vault-render из
+# Vault). Пока файла нет, работает обычный infrastructure/.env — так остаются
+# доступны цели без Vault (например, первый make env или отладочный compose config).
+COMPOSE_ENV = $(if $(wildcard infrastructure/.env.runtime),--env-file infrastructure/.env.runtime,)
+COMPOSE ?= docker compose $(COMPOSE_ENV) -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.override.yaml
 # Цепочка с наблюдаемостью: dev-run/dev-down поднимают и гасят monitoring-сервисы
 # (mimir/tempo/otel-collector/alloy), они объявлены только в obs-файле.
-COMPOSE_OBS ?= docker compose -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.obs.yaml -f infrastructure/docker-compose.override.yaml
-COMPOSE_LOAD ?= docker compose -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.load.yaml -f infrastructure/docker-compose.override.yaml
+COMPOSE_OBS ?= docker compose $(COMPOSE_ENV) -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.obs.yaml -f infrastructure/docker-compose.override.yaml
+COMPOSE_LOAD ?= docker compose $(COMPOSE_ENV) -f infrastructure/docker-compose.yaml -f infrastructure/docker-compose.load.yaml -f infrastructure/docker-compose.override.yaml
+# Vault поднимается отдельным файлом: основной compose требует секреты, которых
+# до vault-render ещё нет. Профиль vault, проект и сеть общие с остальным стеком.
+COMPOSE_VAULT ?= docker compose -f infrastructure/docker-compose.vault.yaml
 PROFILES_DEPS ?= --profile infra --profile local-tools
 PROFILES_OBS ?= $(PROFILES_DEPS) --profile monitoring
 PROFILES_LOAD ?= $(PROFILES_DEPS) --profile load
@@ -32,6 +39,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 .PHONY: help build image clean test verify run-local \
         dev-run dev-down dev-down--del-volumes \
         axelix-up axelix-down axelix-logs \
+        vault-up vault-init vault-seed vault-render vault-kc-sync vault-down \
         env dev-openapi dev-openapi-types \
         check-ci-all check-code-style check-secrets \
         load-smoke load-full .load-up \
@@ -76,20 +84,44 @@ check-code-style: ## Проверки стиля (spotless:check + checkstyle)
 
 ## --- Инфраструктура (Docker, без приложения) ---
 
-env: ## Создать infrastructure/.env и сгенерировать пустые локальные секреты
+env: ## Создать infrastructure/.env (секреты генерирует vault-seed при make dev-run)
 	bash scripts/docker/init-secrets.sh
 
-dev-run: env ## Dev-среда: инфраструктура + наблюдаемость в фоне (БД, MinIO, smtp4dev, Keycloak, Axelix, Mimir/Tempo/OTel)
+dev-run: env vault-render ## Dev-среда: Vault + инфраструктура + наблюдаемость в фоне (БД, MinIO, smtp4dev, Keycloak, Axelix, Mimir/Tempo/OTel)
 	$(COMPOSE_OBS) $(PROFILES_OBS) up -d --wait
+	bash scripts/vault/kc-sync-users.sh
 
 # COMPOSE_OBS, а не COMPOSE: dev-run поднимает monitoring, а down останавливает
 # только сервисы из переданной цепочки -f — без obs-файла контейнеры
-# наблюдаемости остались бы висеть (тома obs_* — тоже).
-dev-down: ## Остановить dev-контур (инфраструктура + наблюдаемость)
+# наблюдаемости остались бы висеть (тома obs_* — тоже). Vault гасится первым:
+# его отдельный compose down не должен трогать общую сеть backend занятого стека.
+dev-down: ## Остановить dev-контур (Vault + инфраструктура + наблюдаемость)
+	-$(COMPOSE_VAULT) --profile vault stop vault
 	$(COMPOSE_OBS) $(PROFILES_OBS) down --remove-orphans
 
-dev-down--del-volumes: ## Остановить dev-контур и удалить тома (данные БД/MinIO, метрики/трейсы/логи, Axelix)
+dev-down--del-volumes: ## Остановить dev-контур и удалить тома (данные БД/MinIO, метрики/трейсы/логи, Axelix, Vault)
 	$(COMPOSE_OBS) $(PROFILES_OBS) down -v --remove-orphans
+	-$(COMPOSE_VAULT) --profile vault down -v --remove-orphans
+
+## --- Vault (секреты локального стенда) ---
+
+vault-up: env ## Поднять Vault (http://127.0.0.1:8200/ui); профиль vault
+	$(COMPOSE_VAULT) --profile vault up -d
+
+vault-init: vault-up ## Инициализировать/распечатать Vault, применить политики и токены
+	bash scripts/vault/vault-init.sh
+
+vault-seed: vault-init ## Перенести секреты из infrastructure/.env в Vault (пути не перезаписываются)
+	bash scripts/vault/seed-from-env.sh
+
+vault-render: vault-seed ## Собрать infrastructure/.env.runtime (compose) и .env.vault (приложение)
+	bash scripts/vault/render-env.sh
+
+vault-kc-sync: vault-render ## Синхронизировать пароли тестовых пользователей Keycloak с Vault
+	bash scripts/vault/kc-sync-users.sh
+
+vault-down: ## Остановить только Vault (том vault_data сохраняется)
+	$(COMPOSE_VAULT) --profile vault stop vault
 
 ## --- Axelix Master (UI мониторинга, профиль local-tools) ---
 # Master входит в dev-контур (make dev-run); отдельные цели — когда нужен
