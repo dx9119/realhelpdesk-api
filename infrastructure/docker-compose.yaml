@@ -240,8 +240,11 @@ services:
     profiles: [local-tools]
     # Версия закреплена: обновление — осознанная правка с ревью, не latest.
     # Starter той же версии подключён в pom.xml (axelix.version), Master
-    # совместим со стартером в пределах minor-линии 1.3.
-    image: ghcr.io/axelixlabs/axelix:1.3.2
+    # совместим со стартером в пределах minor-линии 1.4. Образ Master'а на
+    # Java 27 (требование 1.4.0), приложение — по-прежнему на JDK 25.
+    # Смена версии требует чистого тома (jar монтируется из него): make
+    # dev-down--del-volumes либо docker volume rm realhelpdesk_axelix_data.
+    image: ghcr.io/axelixlabs/axelix:1.4.0
     mem_limit: 512m
     ports:
       # Только loopback: UI Master'а — http://localhost:2935.
