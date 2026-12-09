@@ -202,8 +202,9 @@ E2E-прогон собирается из целей вручную: запус
 (`make run-local`) → `make e2e-all`.
 
 Отдельно: `ApplicationConfigSchemaTest` сверяет парность ключей между
-`application*.properties` (`${VAR}` без дефолтов) и `infrastructure/.env.dev.example` —
-сломали схему → упал `make test`.
+`application*.properties` (`${VAR}` без дефолтов) и `infrastructure/.env.dev.example`,
+а для секретов проверяет путь Vault в политике `rhd-app` и запись в
+`scripts/vault/seed-from-env.sh` — сломали схему → упал `make test`.
 
 ### E2E-тесты
 

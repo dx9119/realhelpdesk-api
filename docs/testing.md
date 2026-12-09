@@ -243,7 +243,7 @@ class EmailLogRepositoryIT extends AbstractIntegrationTest {
 |---|---|
 | `LiquibaseChangelogGuardTest` | DML только в `seed/` (`context="seed"`); `changes/` и `sql/` — чистый DDL: миграция с `DB_MIGRATIONS_CONTEXTS=schema` не внесёт данных |
 | `ArchitectureTest` | Слои (ArchUnit): контроллеры не трогают репозитории и entity, сервисы — контроллеры, `domain` не зависит от `feature`; запреты `java.util.Date`/`java.sql.*` вне допустимых мест |
-| `ApplicationConfigSchemaTest` | `application*.properties` — схема `${VAR}` / `${VAR:default}`: обязательные переменные (секреты, хосты) объявлены в `infrastructure/.env.dev.example`; `ddl-auto` закреплён как `validate`, `create-drop` в конфигурации среды запрещён |
+| `ApplicationConfigSchemaTest` | `application*.properties` — схема `${VAR}` / `${VAR:default}`: обязательные несекретные переменные (хосты) объявлены в `infrastructure/.env.dev.example`, секреты в шаблоне запрещены, а их пути покрыты политикой `rhd-app` и сидом Vault; `ddl-auto` закреплён как `validate`, `create-drop` в конфигурации среды запрещён |
 | `ObservabilityRunbookGuardTest` | Биекция алертов Mimir и `docs/runbooks/*.md`; `overview.md` ссылается на каждый runbook; диагностические curl-команды исполняемы (PromQL/TraceQL — только через `-G --data-urlencode`) |
 | `OpenApiDocumentationGuardTest` | Security-scheme описан; реальные статусы контроллеров (201/202/204/206/416) задокументированы `@ApiResponse`; контракт `schema-contract.json` полон (описание + пример у каждой схемы) |
 | `CreatedAtPrePersistTest` | `@PrePersist` заполняет `createdAt` у всех сущностей и не перезаписывает заданный |
