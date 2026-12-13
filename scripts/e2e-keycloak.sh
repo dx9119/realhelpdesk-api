@@ -27,7 +27,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 TOKEN_FILE="$TMP/token.json"
 BODY="$TMP/body.txt"
-PSQL="docker compose -f infrastructure/docker-compose.yaml --profile infra exec -T postgres psql -U user -d desk -tA -c"
+PSQL="bash scripts/dev/psql.sh"
 
 FAIL=0
 step() { echo; echo "── $1"; }

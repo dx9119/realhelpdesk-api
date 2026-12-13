@@ -28,7 +28,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 # ── Общие утилиты ─────────────────────────────────────────────
-PSQL="docker compose -f infrastructure/docker-compose.yaml --profile infra exec -T postgres psql -U user -d desk -tA -c"
+PSQL="bash scripts/dev/psql.sh"
 
 COUNT_FAIL=0
 COUNT_PASS=0

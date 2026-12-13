@@ -18,8 +18,8 @@ CLIENT=${CLIENT:-realhelpdesk-api}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# docker compose exec — имя контейнера генерируется compose само
-PSQL="docker compose -f infrastructure/docker-compose.yaml --profile infra exec -T postgres psql -U user -d desk -tA -c"
+# psql через обёртку: docker compose exec зависает на не-TTY stdin
+PSQL="bash scripts/dev/psql.sh"
 
 # ── Общие функции ─────────────────────────────────────────────
 
