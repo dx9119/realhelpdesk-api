@@ -23,6 +23,16 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/dotenv.sh"
 load_dotenv_file "$ENV_FILE"
 
+# Секреты в окружение не попадают: OS-env приоритетнее ConfigData-импортов, поэтому
+# значение из .env перекрыло бы Vault. В .env они остаются только источником первого
+# vault-seed (seed-from-env.sh читает файл напрямую). Список сверяет
+# ApplicationConfigSchemaTest с VAULT_SECRET_KEYS.
+for _secret_key in DB_PASSWORD CAPTCHA_HMAC_SECRET MAIL_PASSWORD MINIO_ROOT_USER MINIO_ROOT_PASSWORD \
+  METRICS_PASSWORD; do
+  unset "$_secret_key"
+done
+unset _secret_key
+
 # Токен Vault и адрес генерирует vault-render (файл в .gitignore): приложение
 # читает секреты из Vault, а не из окружения. Секреты compose (.env.runtime)
 # сюда намеренно не загружаются — они не должны перекрывать Vault через OS-env.

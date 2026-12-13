@@ -120,7 +120,7 @@ class ApplicationConfigSchemaTest {
     private static final Set<String> RUNTIME_SET_VARIABLES = Set.of("SPRING_PROFILES_ACTIVE");
 
     /**
-     * Секреты, которые приложение читает из Vault ({@code spring.config.import=...vault://realhelpdesk/...}). В
+     * Секреты, которые приложение читает из Vault ({@code spring.config.import=...vault://secret/realhelpdesk/...}). В
      * {@code infrastructure/.env.dev.example} их быть не должно: шаблон описывает только несекретные ключи среды.
      * Контракт секрета — путь Vault в {@code rhd-app.hcl} и запись в сиде {@code scripts/vault/seed-from-env.sh}.
      */
@@ -136,6 +136,7 @@ class ApplicationConfigSchemaTest {
 
     private static final Path VAULT_APP_POLICY = Path.of("infrastructure", "vault", "policies", "rhd-app.hcl");
     private static final Path VAULT_SEED_SCRIPT = Path.of("scripts", "vault", "seed-from-env.sh");
+    private static final Path VAULT_LOAD_ENV_SCRIPT = Path.of("scripts", "dev", "load-env.sh");
 
     @Test
     @DisplayName("application*.properties — чистая схема: только обязательные ${VAR}, без дефолтов и литералов")
@@ -218,8 +219,8 @@ class ApplicationConfigSchemaTest {
         // then
         for (String path : VAULT_APP_PATHS) {
             assertThat(imports)
-                    .as("spring.config.import подключает vault://realhelpdesk/" + path)
-                    .contains("vault://realhelpdesk/" + path);
+                    .as("spring.config.import подключает vault://secret/realhelpdesk/" + path)
+                    .contains("vault://secret/realhelpdesk/" + path);
             assertThat(policy)
                     .as("политика rhd-app разрешает чтение secret/data/realhelpdesk/" + path)
                     .contains("path \"secret/data/realhelpdesk/" + path + "\"");
@@ -232,6 +233,13 @@ class ApplicationConfigSchemaTest {
         }
         for (String key : VAULT_INFRA_SECRET_KEYS) {
             assertThat(seed).as("сид Vault записывает инфраструктурный секрет " + key).contains(key);
+        }
+
+        // OS-env приоритетнее ConfigData-импортов: секрет, оставшийся в окружении хостового запуска, перекрыл бы
+        // значение из Vault. load-env.sh снимает каждый секрет из окружения.
+        String loadEnv = Files.readString(VAULT_LOAD_ENV_SCRIPT, StandardCharsets.UTF_8);
+        for (String key : VAULT_SECRET_KEYS) {
+            assertThat(loadEnv).as("load-env.sh снимает из окружения " + key).contains(key);
         }
     }
 

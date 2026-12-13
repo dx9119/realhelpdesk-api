@@ -13,7 +13,8 @@
 
 Секреты в `infrastructure/.env` не хранятся: их источник — Vault
 (`infrastructure/docker-compose.vault.yaml`, профиль `vault`). Приложение
-получает их через `spring.config.import=vault://realhelpdesk/...`,
+получает их через `spring.config.import=optional:vault://secret/realhelpdesk/...`
+(явная локация задаёт путь целиком, mount `secret` в ней обязателен),
 контейнеры инфраструктуры — через `infrastructure/.env.runtime`, который
 `make vault-render` собирает из Vault.
 
@@ -195,6 +196,10 @@ spring-boot-docker-compose: при старте с профилем `host` мо�
 Альтернатива без env-карты — `make run-local`: `scripts/dev/load-env.sh`
 загружает `infrastructure/.env` и `infrastructure/.env.vault`, переводит
 адреса инфраструктуры на loopback и запускает `spring-boot:run`.
+Секреты (`DB_PASSWORD`, `CAPTCHA_HMAC_SECRET`, `MAIL_PASSWORD`,
+`MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`) скрипт из `.env` не
+экспортирует: OS-env приоритетнее импортов Vault, и значение из `.env`
+перекрыло бы Vault. Источник секретов хостового запуска — только Vault.
 
 ## Почта
 
