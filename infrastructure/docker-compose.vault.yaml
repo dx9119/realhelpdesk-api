@@ -21,9 +21,9 @@ services:
     profiles: [vault]
     # Версия закреплена: обновление — осознанная правка с ревью, не latest.
     image: hashicorp/vault:2.2.2
-    # Официальный образ работает не от root; файловый том создаётся Docker'ом
-    # root-овым. Для локального file storage проще запустить сервер от root,
-    # чем чинить владельца тома в entrypoint. В прод-конфигурации так нельзя.
+    # Файловый том создаётся Docker'ом root-овым. Root-запуск нужен, чтобы
+    # entrypoint образа сам сделал chown /vault/file на пользователя vault и
+    # запустил сервер через su-exec vault. В прод-конфигурации так нельзя.
     user: "0:0"
     cap_add:
       # mlock отключён в vault.hcl (disable_mlock), но capability оставлена:
@@ -36,12 +36,22 @@ services:
     environment:
       # Адрес API внутри контейнера; наружу — loopback-публикация выше.
       VAULT_ADDR: "http://127.0.0.1:8200"
+      # В образе hashicorp/vault:2.2.2 нет утилиты setcap: штатный entrypoint при
+      # root-запуске зовёт её и падает с 127. mlock отключён в vault.hcl, поэтому
+      # раздача capability бинарю не нужна.
+      SKIP_SETCAP: "true"
     volumes:
       - ./vault/vault.hcl:/vault/config/vault.hcl:ro
-      - ./vault/policies:/vault/config/policies:ro
+      # Политики ВНЕ /vault/config: entrypoint образа передаёт vault server
+      # -config=/vault/config (каталог целиком), и Vault пытался бы разобрать
+      # *.hcl политик как конфигурацию сервера.
+      - ./vault/policies:/vault/policies:ro
       # file storage: секреты переживают рестарт и сохраняются в томе.
       - vault_data:/vault/file
-    command: ["server", "-config=/vault/config/vault.hcl"]
+    # Каталог конфига подставляет entrypoint образа (-config=/vault/config):
+    # свой -config=/vault/config/vault.hcl добавл бы второй listener на 8200 —
+    # Vault падает на старте с "address already in use".
+    command: ["server"]
     restart: unless-stopped
     networks:
       - backend

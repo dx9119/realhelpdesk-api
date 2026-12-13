@@ -31,9 +31,16 @@ VAULT_ROOT_TOKEN=$(sed -n 's/^VAULT_ROOT_TOKEN=//p' "$BOOTSTRAP_FILE")
     exit 1
 }
 
+# docker exec вместо `docker compose exec`: последний зависает на не-TTY stdin.
+VAULT_CONTAINER=$("${COMPOSE[@]}" ps -q vault 2>/dev/null || true)
+[[ -n "$VAULT_CONTAINER" ]] || {
+    echo "ОШИБКА: контейнер Vault не запущен — выполните: make vault-up" >&2
+    exit 1
+}
+
 vault_cli_auth() {
-    docker compose -f "$ROOT_DIR/infrastructure/docker-compose.vault.yaml" --profile vault \
-        exec -T -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN="$VAULT_ROOT_TOKEN" vault "$@"
+    docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN="$VAULT_ROOT_TOKEN" \
+        "$VAULT_CONTAINER" vault "$@"
 }
 
 value_for_key() {

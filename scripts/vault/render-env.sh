@@ -37,11 +37,17 @@ VAULT_APP_TOKEN=$(sed -n 's/^VAULT_APP_TOKEN=//p' "$BOOTSTRAP_FILE")
 source "$ROOT_DIR/scripts/dev/dotenv.sh"
 load_dotenv_file "$ENV_FILE"
 
+# docker exec вместо `docker compose exec`: последний зависает на не-TTY stdin.
+VAULT_CONTAINER=$("${COMPOSE[@]}" ps -q vault 2>/dev/null || true)
+[[ -n "$VAULT_CONTAINER" ]] || {
+    echo "ОШИБКА: контейнер Vault не запущен — выполните: make vault-up" >&2
+    exit 1
+}
+
 vault_get() {
     local token="$1" path="$2" key="$3" json
-    json=$(docker compose -f "$ROOT_DIR/infrastructure/docker-compose.vault.yaml" --profile vault \
-        exec -T -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN="$token" vault \
-        kv get -format=json "secret/realhelpdesk/$path")
+    json=$(docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN="$token" \
+        "$VAULT_CONTAINER" vault kv get -format=json "secret/realhelpdesk/$path")
     printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["data"][sys.argv[1]])' "$key"
 }
 

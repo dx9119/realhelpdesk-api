@@ -31,13 +31,13 @@ log() { printf '%s\n' "$*"; }
 fail() { printf 'ОШИБКА: %s\n' "$*" >&2; exit 1; }
 
 vault_cli() {
-    "${COMPOSE[@]}" exec -T -e VAULT_ADDR="$VAULT_INTERNAL_ADDR" vault "$@"
+    docker exec -e VAULT_ADDR="$VAULT_INTERNAL_ADDR" "$VAULT_CONTAINER" vault "$@"
 }
 
 vault_cli_auth() {
     local token="$1"
     shift
-    "${COMPOSE[@]}" exec -T -e VAULT_ADDR="$VAULT_INTERNAL_ADDR" -e VAULT_TOKEN="$token" vault "$@"
+    docker exec -e VAULT_ADDR="$VAULT_INTERNAL_ADDR" -e VAULT_TOKEN="$token" "$VAULT_CONTAINER" vault "$@"
 }
 
 json_value() {
@@ -101,6 +101,11 @@ ensure_token() {
 
 wait_for_api
 
+# Команды идут docker exec по ID контейнера: `docker compose exec` в локальном
+# стенде зависает на не-TTY stdin.
+VAULT_CONTAINER=$("${COMPOSE[@]}" ps -q vault 2>/dev/null || true)
+[[ -n "$VAULT_CONTAINER" ]] || fail "Контейнер Vault не запущен — выполните: make vault-up"
+
 status_json=$(vault_cli status -format=json 2>/dev/null || true)
 [[ -n "$status_json" ]] || fail "Vault не отдал status JSON (контейнер запущен?)"
 initialized=$(printf '%s' "$status_json" | json_value initialized)
@@ -134,7 +139,7 @@ fi
 
 for policy in rhd-app rhd-renderer; do
     [[ -f "$POLICY_DIR/$policy.hcl" ]] || fail "Нет политики $POLICY_DIR/$policy.hcl"
-    vault_cli_auth "$VAULT_ROOT_TOKEN" policy write "$policy" "/vault/config/policies/$policy.hcl" >/dev/null
+    vault_cli_auth "$VAULT_ROOT_TOKEN" policy write "$policy" "/vault/policies/$policy.hcl" >/dev/null
     log "Политика применена: $policy"
 done
 
