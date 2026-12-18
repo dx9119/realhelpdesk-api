@@ -2,7 +2,6 @@ package com.ukhanov.realhelpdesk.core.pagination.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 
 /**
  * Параметры пагинации и сортировки для {@code @ModelAttribute}-биндинга.
@@ -12,10 +11,13 @@ import jakarta.validation.constraints.NotNull;
  * Компактный конструктор подставляет значения по умолчанию только для отсутствующих параметров; явно переданные
  * невалидные значения (например, {@code size=0}) не маскируются и отклоняются Bean Validation.
  * </p>
+ *
  */
 public record PageCriteria(
-        @NotNull @Min(0) Integer page,
-        @NotNull @Min(1) @Max(100) Integer size,
+        // @NotNull не ставим: конструктор гарантирует непустые поля, а аннотация
+        // заставила бы springdoc пометить page/size обязательными в API
+        @Min(0) Integer page,
+        @Min(1) @Max(100) Integer size,
         String sortBy,
         String order) {
 

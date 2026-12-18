@@ -144,10 +144,21 @@ check-secrets: ## gitleaks: секреты в дереве и истории к�
 
 check-ci-all: check-secrets ## Все быстрые CI-проверки локально: gitleaks
 
-## --- OpenAPI (нужно запущенное приложение на localhost:8080) ---
+## --- OpenAPI (нужно запущенное приложение; порт берётся из SERVER_PORT в infrastructure/.env) ---
 
+# Порт приложения не захардкожен: SERVER_PORT переопределяется в .env и в compose.
+APP_PORT ?= $(shell grep -m1 '^SERVER_PORT=' infrastructure/.env 2>/dev/null | cut -d= -f2 | tr -d '\r')
+APP_URL ?= http://localhost:$(if $(APP_PORT),$(APP_PORT),8080)
+
+# Спека пишется во временный файл и проверяется по маркеру "openapi": чужое приложение на
+# порту или редирект на логин отдают пустое тело с кодом 0, и curl затёр бы openapi.json пустышкой.
 dev-openapi: ## Забрать OpenAPI-спеку с запущенного приложения в openapi.json
-	curl -s http://localhost:8080/v3/api-docs -o openapi.json && echo "openapi.json обновлён"
+	@curl -fsS "$(APP_URL)/v3/api-docs" -o openapi.json.tmp \
+	  && grep -q '"openapi"' openapi.json.tmp \
+	  && mv openapi.json.tmp openapi.json \
+	  && echo "openapi.json обновлён ($(APP_URL))" \
+	  || { rm -f openapi.json.tmp; echo "Спека не получена: $(APP_URL) не отдаёт OpenAPI." >&2; \
+	       echo "Запустите приложение (make run-local) или укажите порт: make dev-openapi APP_PORT=18080" >&2; exit 1; }
 
 dev-openapi-types: dev-openapi ## Сгенерировать TypeScript-типы из спеки (нужен npx)
 	npx --yes openapi-typescript openapi.json -o web/src/api/schema.d.ts
