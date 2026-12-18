@@ -35,5 +35,6 @@
     <!-- Фикстуры вне контекста schema: подключены, но применяются только при
          DB_MIGRATIONS_CONTEXTS=schema,seed. -->
     <include file="seed/100-demo-data.xml" relativeToChangelogFile="true"/>
+    <include file="seed/101-prod-like-data.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

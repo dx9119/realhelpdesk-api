@@ -264,10 +264,10 @@ k6. Пул пользователей сидируется через Keycloak A
 ## 7. Миграции и сиды (Liquibase с хоста)
 
 Миграции применяет само приложение при старте (`DB_MIGRATIONS_ENABLED`),
-отдельной цели для них нет. Контекст — `DB_MIGRATIONS_CONTEXTS` (дефолт
-`schema`; `schema,seed` добавляет демо-фикстуры). Ручной прогон без контейнера
-приложения — goal Maven против `127.0.0.1:5432`, который публикует
-`docker-compose.override.yaml`:
+отдельной цели для них нет. Контекст — `DB_MIGRATIONS_CONTEXTS`: в `application.properties`
+дефолт `schema`, в `dev`-профиле — `schema,seed` (демо-данные применяются при старте).
+Ручной прогон без контейнера приложения — goal Maven против `127.0.0.1:5432`, который
+публикует `docker-compose.override.yaml`:
 
 ```bash
 source scripts/dev/dotenv.sh
