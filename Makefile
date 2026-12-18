@@ -46,6 +46,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
         e2e-reset-limits \
         e2e-ratelimit \
         e2e-keycloak-auth e2e-portal-access-kc e2e-notifications-kc e2e-knowledgebase-kc \
+        e2e-ai-assistant-kc \
         e2e-keycloak e2e-all \
         require-app
 
@@ -225,6 +226,10 @@ e2e-notifications-kc: require-app e2e-reset-limits ## E2E: уведомлени�
 
 e2e-knowledgebase-kc: require-app e2e-reset-limits ## E2E: база знаний через Keycloak (Bearer, CRUD, поиск)
 	bash $(E2E_DIR)/e2e-knowledgebase-kc.sh
+
+# Требует доступный OpenAI-совместимый провайдер (AI_AGENT_URL, AI_AGENT_MODEL, ключ).
+e2e-ai-assistant-kc: require-app e2e-reset-limits ## E2E: ИИ-ассистент через Keycloak и реального провайдера
+	bash $(E2E_DIR)/e2e-ai-assistant-kc.sh
 
 ## --- Агрегатор ---
 # e2e-цели чисто тестовые: контейнеры не поднимают и не пересобирают, только
