@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-@DisplayName("Условные оповещения ИИ-ассистента (AiConditionNotificationService)")
+@DisplayName("Оповещения ИИ-ассистента по условиям правил (AiConditionNotificationService)")
 class AiConditionNotificationServiceTest {
 
     private static final Long PORTAL_ID = AiTestFixtures.PORTAL_ID;
