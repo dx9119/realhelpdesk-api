@@ -125,14 +125,14 @@ class ApplicationConfigSchemaTest {
      * Контракт секрета — путь Vault в {@code rhd-app.hcl} и запись в сиде {@code scripts/vault/seed-from-env.sh}.
      */
     private static final Set<String> VAULT_SECRET_KEYS = Set.of("CAPTCHA_HMAC_SECRET", "DB_PASSWORD", "MAIL_PASSWORD",
-            "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "METRICS_PASSWORD");
+            "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "METRICS_PASSWORD", "AXELIX_JWT_SIGNING_KEY");
 
     /** Секреты инфраструктуры (приложение их не читает): нужны compose-сервисам, Keycloak и его скриптам. */
     private static final Set<String> VAULT_INFRA_SECRET_KEYS = Set.of("KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_DB_PASSWORD",
             "KC_DEV_USER_PASSWORD", "KC_DEV_OPERATOR_PASSWORD");
 
     /** Пути Vault под секреты приложения: совпадают с {@code spring.config.import} и политикой {@code rhd-app}. */
-    private static final Set<String> VAULT_APP_PATHS = Set.of("db", "captcha", "mail", "minio", "metrics");
+    private static final Set<String> VAULT_APP_PATHS = Set.of("db", "captcha", "mail", "minio", "metrics", "axelix");
 
     private static final Path VAULT_APP_POLICY = Path.of("infrastructure", "vault", "policies", "rhd-app.hcl");
     private static final Path VAULT_SEED_SCRIPT = Path.of("scripts", "vault", "seed-from-env.sh");

@@ -21,6 +21,10 @@ path "secret/data/realhelpdesk/metrics" {
   capabilities = ["read"]
 }
 
+path "secret/data/realhelpdesk/axelix" {
+  capabilities = ["read"]
+}
+
 path "secret/metadata/realhelpdesk" {
   capabilities = ["read", "list"]
 }

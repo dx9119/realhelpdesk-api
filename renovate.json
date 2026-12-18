@@ -9,6 +9,11 @@
   },
   "packageRules": [
     {
+      "description": "Axelix: стартер, maven-плагин и образ Master — один релиз, обновляются одним PR (совместимость контрактов)",
+      "matchPackageNames": ["com.axelixlabs/*", "ghcr.io/axelixlabs/axelix"],
+      "groupName": "axelix"
+    },
+    {
       "description": "Docker-теги: обновления minor/patch одной линии (postgres:18, proxy:5.5.x) — в один PR",
       "matchManagers": ["dockerfile", "docker-compose"],
       "matchUpdateTypes": ["minor", "patch"],

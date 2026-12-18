@@ -81,6 +81,7 @@ seed_path captcha CAPTCHA_HMAC_SECRET
 seed_path mail MAIL_PASSWORD
 seed_path minio MINIO_ROOT_USER MINIO_ROOT_PASSWORD
 seed_path metrics METRICS_PASSWORD
+seed_path axelix AXELIX_JWT_SIGNING_KEY
 seed_path keycloak KEYCLOAK_ADMIN_PASSWORD
 seed_path keycloak-db KEYCLOAK_DB_PASSWORD
 seed_path keycloak-users KC_DEV_USER_PASSWORD KC_DEV_OPERATOR_PASSWORD

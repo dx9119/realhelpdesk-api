@@ -5,7 +5,7 @@
 капча, ключи наблюдаемости) уже имеют значения в коде. Без дефолта остались
 только обязательные переменные: секреты (`DB_PASSWORD`,
 `CAPTCHA_HMAC_SECRET`, `MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`,
-`MAIL_PASSWORD`) и специфичные для среды хосты/URL (`MAIL_HOST`,
+`MAIL_PASSWORD`, `AXELIX_JWT_SIGNING_KEY`) и специфичные для среды хосты/URL (`MAIL_HOST`,
 `CORS_ALLOWED_ORIGINS`, `DB_URL`, `MINIO_ENDPOINT`, `KC_JWK_SET_URI`,
 `KC_ISSUER_URI`, `FRONT_DOMAIN`, `MAIL_FROM/NOTIFY`, `STATIC_BASE_URL`,
 `APP_NAME`). Если такая переменная не задана, приложение не стартует и
@@ -40,6 +40,7 @@ compose и Keycloak-скрипты — policy `rhd-renderer`):
 | `secret/realhelpdesk/mail` | `MAIL_PASSWORD` | приложение (внешний SMTP) |
 | `secret/realhelpdesk/minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | приложение, minio |
 | `secret/realhelpdesk/metrics` | `METRICS_PASSWORD` | приложение (Basic на `/actuator/prometheus`), alloy |
+| `secret/realhelpdesk/axelix` | `AXELIX_JWT_SIGNING_KEY` | приложение, axelix (Master) |
 | `secret/realhelpdesk/keycloak` | `KEYCLOAK_ADMIN_PASSWORD` | keycloak, `kc-sync-users.sh`, `scripts/load/run.sh` |
 | `secret/realhelpdesk/keycloak-db` | `KEYCLOAK_DB_PASSWORD` | keycloak-postgres |
 | `secret/realhelpdesk/keycloak-users` | `KC_DEV_USER_PASSWORD`, `KC_DEV_OPERATOR_PASSWORD` | `kc-sync-users.sh`, e2e (`scripts/e2e-credentials.sh`) |
@@ -197,9 +198,10 @@ spring-boot-docker-compose: при старте с профилем `host` мо�
 загружает `infrastructure/.env` и `infrastructure/.env.vault`, переводит
 адреса инфраструктуры на loopback и запускает `spring-boot:run`.
 Секреты (`DB_PASSWORD`, `CAPTCHA_HMAC_SECRET`, `MAIL_PASSWORD`,
-`MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`) скрипт из `.env` не
-экспортирует: OS-env приоритетнее импортов Vault, и значение из `.env`
-перекрыло бы Vault. Источник секретов хостового запуска — только Vault.
+`MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`, `AXELIX_JWT_SIGNING_KEY`)
+скрипт из `.env` не экспортирует: OS-env приоритетнее импортов Vault, и
+значение из `.env` перекрыло бы Vault. Источник секретов хостового запуска —
+только Vault.
 
 ## Почта
 
@@ -208,8 +210,8 @@ spring-boot-docker-compose: при старте с профилем `host` мо�
 UI на `http://localhost:3000`), профиль compose `local-tools`.
 
 smtp4dev нужен dev и e2e: подтверждение email, передача владения порталом и
-оповещения отправляют письма, и сценарии забирают их через его REST API
-(`wait_mail` в `scripts/e2e-common.sh`).
+оповещения отправляют письма. Сценарии проверяют результат через API
+приложения; сами письма видны в UI smtp4dev.
 В интеграционных тестах (`mvn verify`) почту принимает GreenMail.
 
 Настройки — `spring.mail.*` в `infrastructure/.env`:
@@ -230,6 +232,48 @@ SMTP (`localhost`, `127.0.0.1`, контейнер `smtp`) — штатная к
 сервера отдаёт health-группа `smtp` (`/actuator/health/mail`, рукопожатие без
 письма, кэш 5 с); она вне readiness — недоступная почта не останавливает
 приём заявок.
+
+## Axelix
+
+Мониторинг приложения через Axelix: Master с веб-интерфейсом, стартер в
+classpath и Maven-плагин сборки. У всех трёх одна версия — property
+`axelix.version` в `pom.xml`; тег образа Master в
+`infrastructure/docker-compose.yaml` обязан совпадать с ним
+(`AxelixVersionConsistencyTest`).
+
+Контур — только dev: self-registration включён в `application-dev.properties`,
+Master поднимается в профиле compose `local-tools`.
+
+| Что | Значение |
+|---|---|
+| UI Master | `http://localhost:2935`, вход `admin/admin` (локальный trial, публикуется на `127.0.0.1`) |
+| Профиль compose | `local-tools`, сервис `axelix`, том `axelix_data` (SQLite) |
+| `make axelix-up` / `axelix-down` / `axelix-logs` | Поднять / остановить / смотреть логи Master |
+| `axelix.sbs.discovery.master-url` | `http://localhost:2935/api/internal/service/register` |
+| `axelix.sbs.discovery.instance-actuator-url` | `http://host.docker.internal:${MANAGEMENT_PORT:8081}/actuator` — Master опрашивает управляющий порт из контейнера |
+| `axelix.sbs.discovery.instance-name` | `realhelpdesk-api` |
+
+Обновление версии Master:
+
+```bash
+make axelix-down
+docker volume rm realhelpdesk_axelix_data
+make axelix-up
+```
+
+Maven-плагин на фазе `validate` генерирует `META-INF/axelix-info.properties`
+(версия сборки, git-коммит, ветка) и `META-INF/axelix/dependencies.cdx.json`
+(CycloneDX SBOM); оба уходят в Master при регистрации.
+
+`/actuator/axelix-*` живут на управляющем порту и проверяют JWT Master внутри
+стартера (`ManagementSecurityConfiguration` их только пропускает мимо
+Basic-кредов скрейпа). Ключ подписи `AXELIX_JWT_SIGNING_KEY` хранится в Vault
+(`secret/realhelpdesk/axelix`): приложение читает его через
+`axelix.sbs.auth.jwt.signing-key`, Master получает из `.env.runtime` как
+`AXELIX_MASTER_AUTH_JWT_SIGNINGKEY`. Один ключ на оба процесса обязателен —
+при несовпадении Master не сможет читать `/actuator/axelix-*`. Пустой ключ
+не допускается: без него Master и приложение подписывают токены общеизвестным
+встроенным дефолтом.
 
 ## Миграции БД
 

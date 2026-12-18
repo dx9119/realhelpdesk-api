@@ -54,7 +54,7 @@ vault_get() {
 is_secret_key() {
     case "$1" in
         DB_PASSWORD | CAPTCHA_HMAC_SECRET | MAIL_PASSWORD | MINIO_ROOT_USER | MINIO_ROOT_PASSWORD | \
-            METRICS_PASSWORD | KEYCLOAK_ADMIN_PASSWORD | KEYCLOAK_DB_PASSWORD)
+            METRICS_PASSWORD | AXELIX_JWT_SIGNING_KEY | KEYCLOAK_ADMIN_PASSWORD | KEYCLOAK_DB_PASSWORD)
             return 0
             ;;
     esac
@@ -86,6 +86,7 @@ tmp_runtime="${RUNTIME_FILE}.tmp"
     printf 'MINIO_ROOT_USER=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" minio MINIO_ROOT_USER)"
     printf 'MINIO_ROOT_PASSWORD=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" minio MINIO_ROOT_PASSWORD)"
     printf 'METRICS_PASSWORD=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" metrics METRICS_PASSWORD)"
+    printf 'AXELIX_JWT_SIGNING_KEY=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" axelix AXELIX_JWT_SIGNING_KEY)"
     printf 'KEYCLOAK_ADMIN_PASSWORD=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" keycloak KEYCLOAK_ADMIN_PASSWORD)"
     printf 'KEYCLOAK_DB_PASSWORD=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" keycloak-db KEYCLOAK_DB_PASSWORD)"
     printf 'KC_DEV_USER_PASSWORD=%s\n' "$(vault_get "$VAULT_RENDER_TOKEN" keycloak-users KC_DEV_USER_PASSWORD)"

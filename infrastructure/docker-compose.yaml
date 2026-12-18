@@ -243,8 +243,8 @@ services:
     profiles: [local-tools]
     # Версия закреплена: обновление — осознанная правка с ревью, не latest.
     # Starter той же версии подключён в pom.xml (axelix.version), Master
-    # совместим со стартером в пределах minor-линии 1.3.
-    image: ghcr.io/axelixlabs/axelix:1.3.2
+    # совместим со стартером в пределах minor-линии 1.4.
+    image: ghcr.io/axelixlabs/axelix:1.4.0
     mem_limit: 512m
     ports:
       # Только loopback: UI Master'а — http://localhost:2935.
@@ -252,15 +252,24 @@ services:
     environment:
       # Локальный trial: вход в UI по admin/admin. Наружу не публикуется.
       AXELIX_MASTER_AUTH_OPTIONS_LOCAL_ENABLED: "true"
-      # SQLite в /application: том сохраняет БД между перезапусками; при
-      # обновлении образа volume не пересоздаётся, поэтому jar и AOT-кэш
-      # остаются из предыдущего релиза — для dev это нормально.
+      # SQLite в /application: том axelix_data сохраняет БД между перезапусками.
       AXELIX_MASTER_DATABASE_URL: jdbc:sqlite:/application/axelix.db
+      # Общий ключ подписи с приложением (axelix.sbs.auth.jwt.signing-key):
+      # без него Master подписывает токены общеизвестным встроенным ключом.
+      # Значение — из Vault через infrastructure/.env.runtime (vault-render).
+      AXELIX_MASTER_AUTH_JWT_SIGNINGKEY: ${AXELIX_JWT_SIGNING_KEY:?AXELIX_JWT_SIGNING_KEY не задан — выполните make vault-render}
     volumes:
+      # Том монтируется в /application: хранит SQLite Master и jar/AOT образа.
+      # При смене версии образа том пересоздать (docker volume rm
+      # realhelpdesk_axelix_data) — иначе Master стартует jar прошлого релиза.
       - axelix_data:/application
+    # /tmp — tmpfs с exec: sqlite-jdbc извлекает и грузит .so из /tmp, а
+    # анонимный том /tmp конфликтует по uid при смене образа (1.4.0 — uid 101).
+    tmpfs:
+      - /tmp:mode=1777,exec
     extra_hosts:
-      # Master опрашивает actuator приложения на хосте (8081) по адресу
-      # host.docker.internal — на Linux без этой записи имени нет.
+      # Master опрашивает actuator приложения на хосте (порт MANAGEMENT_PORT)
+      # по адресу host.docker.internal — на Linux без этой записи имени нет.
       - "host.docker.internal:host-gateway"
     healthcheck:
       # wget из образа: страница логина отдаёт 200, когда Tomcat поднялся.

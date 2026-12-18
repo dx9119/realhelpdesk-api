@@ -28,7 +28,7 @@ load_dotenv_file "$ENV_FILE"
 # vault-seed (seed-from-env.sh читает файл напрямую). Список сверяет
 # ApplicationConfigSchemaTest с VAULT_SECRET_KEYS.
 for _secret_key in DB_PASSWORD CAPTCHA_HMAC_SECRET MAIL_PASSWORD MINIO_ROOT_USER MINIO_ROOT_PASSWORD \
-  METRICS_PASSWORD; do
+  METRICS_PASSWORD AXELIX_JWT_SIGNING_KEY; do
   unset "$_secret_key"
 done
 unset _secret_key

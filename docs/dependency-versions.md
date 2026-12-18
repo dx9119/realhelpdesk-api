@@ -66,6 +66,7 @@
 | opentelemetry-jdbc | 2.28.1-alpha | Спаны `db.client.query` на каждый JDBC-запрос (обёртка DataSource) |
 | Context Propagation | 1.2.1 | Прокидывание контекста между асинхронными вызовами |
 | Mimir / Tempo / Alloy / OTel Collector | 2.16.0 / 2.8.0 / v1.12.2 / 0.162.0 (image) | Хранение метрик / трейсов / логов, их сбор и доставка (см. [Наблюдаемость](observability/overview.md)) |
+| Axelix (starter / maven-плагин / Master image) | 1.4.0 | Dev-мониторинг: actuator-эндпоинты `/actuator/axelix-*`, self-registration в Master, SBOM и метаданные сборки (см. [Axelix](configuration.md#axelix)) |
 
 ### Документация API
 
