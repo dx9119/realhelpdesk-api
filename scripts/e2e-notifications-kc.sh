@@ -15,9 +15,8 @@
 # Перед прогоном удаляет порталы оператора, уведомления и preferences
 # обоих realm-пользователей — прогон идемпотентен (счётчики непрочитанных
 # и имя портала фиксированы).
-# Использует существующих пользователей realm:
-#   user@example.com / user-pass
-#   operator@example.com / operator-pass
+# Использует существующих пользователей realm; пароли — из Vault
+# (scripts/e2e-credentials.sh).
 
 set -u
 
@@ -29,7 +28,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 # ── Общие утилиты ─────────────────────────────────────────────
-PSQL="docker compose -f infrastructure/docker-compose.yaml --profile infra exec -T postgres psql -U user -d desk -tA -c"
+PSQL="bash scripts/dev/psql.sh"
 
 COUNT_FAIL=0
 COUNT_PASS=0
@@ -129,10 +128,9 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$KEYCLOAK/realms/$REALM/.well-kn
 fi
 echo "  OK   discovery realm'а доступен"
 
-USER_EMAIL="user@example.com"
-USER_PASS="user-pass"
-OPER_EMAIL="operator@example.com"
-OPER_PASS="operator-pass"
+# Креды тестовых пользователей — из Vault (см. scripts/e2e-credentials.sh).
+# shellcheck source=e2e-credentials.sh
+source "$(dirname "$0")/e2e-credentials.sh"
 
 USER_TOKEN=$(kc_token "$USER_EMAIL" "$USER_PASS")
 [ -z "$USER_TOKEN" ] && { echo "  FAIL токен $USER_EMAIL"; exit 1; }

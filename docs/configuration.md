@@ -5,28 +5,48 @@
 капча, ключи наблюдаемости) уже имеют значения в коде. Без дефолта остались
 только обязательные переменные: секреты (`DB_PASSWORD`,
 `CAPTCHA_HMAC_SECRET`, `MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`,
-`MAIL_PASSWORD`) и специфичные для среды хосты/URL (`MAIL_HOST`,
+`MAIL_PASSWORD`, `AXELIX_JWT_SIGNING_KEY`) и специфичные для среды хосты/URL (`MAIL_HOST`,
 `CORS_ALLOWED_ORIGINS`, `DB_URL`, `MINIO_ENDPOINT`, `KC_JWK_SET_URI`,
 `KC_ISSUER_URI`, `FRONT_DOMAIN`, `MAIL_FROM/NOTIFY`, `STATIC_BASE_URL`,
 `APP_NAME`). Если такая переменная не задана, приложение не стартует и
 называет причину (`Could not resolve placeholder '<VAR>'`).
+
+Секреты в `infrastructure/.env` не хранятся: их источник — Vault
+(`infrastructure/docker-compose.vault.yaml`, профиль `vault`). Приложение
+получает их через `spring.config.import=optional:vault://secret/realhelpdesk/...`
+(явная локация задаёт путь целиком, mount `secret` в ней обязателен),
+контейнеры инфраструктуры — через `infrastructure/.env.runtime`, который
+`make vault-render` собирает из Vault.
 
 ## Где живут значения
 
 | Файл | Что это | Когда менять |
 |---|---|---|
 | `src/main/resources/application*.properties` | Схема `${VAR}` или `${VAR:default}`: разумные дефолты несекретных ключей живут здесь | Изменить дефолт для всех окружений |
-| `infrastructure/.env.dev.example` | Шаблон локальной разработки: секреты (пустые), специфичные для среды хосты (dev-домены, smtp4dev, адреса compose-сети), Keycloak, JVM-флаги. `make env` копирует его в `.env` | Новый обязательный ключ, новый dev-дефолт |
-| `infrastructure/.env` | Локальный файл, в git не попадает. `make env` создаёт его из dev-шаблона и генерирует пустые секреты случайными значениями. Существующий файл скрипт не меняет. Его читают compose (интерполяция `${VAR}`) и хостовое приложение (`scripts/dev/load-env.sh`) | Локальные значения и секреты |
+| `infrastructure/.env.dev.example` | Шаблон локальной разработки: адрес и режим Vault-клиента, специфичные для среды хосты (dev-домены, smtp4dev, адреса compose-сети), Keycloak, JVM-флаги. Секретов в шаблоне нет. `make env` копирует его в `.env` | Новый обязательный несекретный ключ, новый dev-дефолт |
+| `infrastructure/.env` | Локальный файл, в git не попадает. `make env` создаёт его из dev-шаблона; существующий файл скрипт не меняет. Несекретные значения среды; секреты из него только мигрируют в Vault при первом `vault-seed`. Читают compose (когда нет `.env.runtime`) и хостовое приложение (`scripts/dev/load-env.sh`) | Локальные несекретные значения |
+| `infrastructure/.env.runtime` | Строится `make vault-render` из Vault: копия `.env`, где секреты заменены значениями Vault. Права 600, в git не попадает. Единственный источник секретов для compose и Keycloak-скриптов (`--env-file` у make-целей) | Не правится вручную — только повторный `make vault-render` |
+| `infrastructure/.env.vault` | Строит `make vault-render`: адрес Vault и токен приложения (policy `rhd-app`). Подхватывает `scripts/dev/load-env.sh` и run-конфиг IDEA | Не правится вручную — только повторный `make vault-render` |
+| `infrastructure/.vault/bootstrap.env` | Создаёт `make vault-init`: unseal-ключ, root-токен и токены приложения/renderer'а. Права 600, в git не попадает | Не правится вручную. Потеря файла при живом томе `vault_data` делает Vault нераспечатываемым |
 
-Секреты: `CAPTCHA_HMAC_SECRET`, `DB_PASSWORD`, `MINIO_ROOT_USER`,
-`MINIO_ROOT_PASSWORD`, `METRICS_PASSWORD`, `MAIL_PASSWORD` (только для
-внешнего SMTP), `KEYCLOAK_ADMIN_PASSWORD` (если стенд Keycloak доступен не
-только вам), `KEYCLOAK_DB_PASSWORD` (пароль отдельного кластера PostgreSQL
-для Keycloak, сервис `keycloak-postgres`).
+Секреты и их пути в Vault (KV v2, mount `secret`; сидирует
+`scripts/vault/seed-from-env.sh`, читает приложение — policy `rhd-app`,
+compose и Keycloak-скрипты — policy `rhd-renderer`):
+
+| Путь Vault | Ключи | Кто читает |
+|---|---|---|
+| `secret/realhelpdesk/db` | `DB_PASSWORD` | приложение, postgres |
+| `secret/realhelpdesk/captcha` | `CAPTCHA_HMAC_SECRET` | приложение |
+| `secret/realhelpdesk/mail` | `MAIL_PASSWORD` | приложение (внешний SMTP) |
+| `secret/realhelpdesk/minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | приложение, minio |
+| `secret/realhelpdesk/metrics` | `METRICS_PASSWORD` | приложение (Basic на `/actuator/prometheus`), alloy |
+| `secret/realhelpdesk/axelix` | `AXELIX_JWT_SIGNING_KEY` | приложение, axelix (Master) |
+| `secret/realhelpdesk/keycloak` | `KEYCLOAK_ADMIN_PASSWORD` | keycloak, `kc-sync-users.sh`, `scripts/load/run.sh` |
+| `secret/realhelpdesk/keycloak-db` | `KEYCLOAK_DB_PASSWORD` | keycloak-postgres |
+| `secret/realhelpdesk/keycloak-users` | `KC_DEV_USER_PASSWORD`, `KC_DEV_OPERATOR_PASSWORD` | `kc-sync-users.sh`, e2e (`scripts/e2e-credentials.sh`) |
 
 Смена секрета у уже поднятого стека: `DB_PASSWORD` фиксируется при первой
-инициализации тома PostgreSQL, поэтому его правка в `.env` рассогласует
+инициализации тома PostgreSQL, поэтому его правка в Vault рассогласует
 приложение и БД. То же касается `KEYCLOAK_DB_PASSWORD` — он фиксируется
 томом `keycloak_postgres_data`. Меняйте вместе с пересозданием данных:
 `make dev-down--del-volumes` + повторный подъём стека.
@@ -35,20 +55,32 @@
 
 1. Найдите `${VAR}` или `${VAR:default}` в `src/main/resources/application.properties`
    (или `application-domains.properties`).
-2. Задайте значение: в `infrastructure/.env` — локально; в
-   `application.properties` — дефолт для всех окружений. Секреты при
-   необходимости объявляются и в compose-окружении контейнеров
-   (`services.postgres/environment`, `services.minio/environment`) — там они
-   подставляются как `${VAR:?}`: пустой или отсутствующий секрет валит старт
-   инфраструктуры.
-3. Примените: приложение на хосте перезапускается вручную (`make run-local`) —
-   `.env` перечитывается при старте; контейнеры инфраструктуры пересоздаются
-   `make dev-run`.
+2. Задайте значение:
+   * несекретный ключ среды — в `infrastructure/.env` (и в
+     `infrastructure/.env.dev.example`, если он нужен всем стендам);
+   * секрет — в Vault, затем пересобрать env-файлы:
 
-Обязательная переменная (без дефолта) объявлена в env-шаблоне
-`infrastructure/.env.dev.example`. Несекретный ключ с `${VAR:default}`
-объявлять не нужно — значение возьмётся из схемы. Парность сверяет
-`ApplicationConfigSchemaTest` (`make test`).
+     ```bash
+     docker compose -f infrastructure/docker-compose.vault.yaml --profile vault \
+       exec -T -e VAULT_ADDR=http://127.0.0.1:8200 \
+       -e VAULT_TOKEN="$(sed -n 's/^VAULT_ROOT_TOKEN=//p' infrastructure/.vault/bootstrap.env)" \
+       vault kv put secret/realhelpdesk/db DB_PASSWORD=<новое-значение>
+     make vault-render
+     ```
+   * дефолт для всех окружений — в `application.properties`.
+
+   В compose-окружении контейнеров секреты подставляются как `${VAR:?}` из
+   `infrastructure/.env.runtime`: пустой или отсутствующий секрет валит старт
+   инфраструктуры.
+3. Примените: `make vault-render` пересобирает `.env.runtime` и `.env.vault`;
+   приложение на хосте перезапускается вручную (`make run-local`), контейнеры
+   инфраструктуры пересоздаются `make dev-run`.
+
+Обязательная несекретная переменная (без дефолта) объявлена в env-шаблоне
+`infrastructure/.env.dev.example`, обязательный секрет — в сиде
+`scripts/vault/seed-from-env.sh` и в политике `infrastructure/vault/policies/rhd-app.hcl`.
+Несекретный ключ с `${VAR:default}` объявлять не нужно — значение возьмётся из
+схемы. Парность сверяет `ApplicationConfigSchemaTest` (`make test`).
 
 ## Compose-файлы
 
@@ -64,6 +96,7 @@
 | `infrastructure/docker-compose.load.yaml` | Нагрузочное тестирование: k6 (профиль `load`). Подключают `make load-full` / `make load-smoke` |
 | `infrastructure/docker-compose.override.yaml` | Локальная разработка: порты postgres/minio на `127.0.0.1` + сеть `backend` для приложения на хосте. Подключают только локальные цели make |
 | `infrastructure/docker-compose.host.yaml` | Одностраничная сборка через top-level `include:` для spring-boot-docker-compose (модуль Boot принимает только один файл) |
+| `infrastructure/docker-compose.vault.yaml` | Vault (профиль `vault`): file storage в томе `vault_data`, UI/API на `127.0.0.1:8200`. Поднимают `make vault-up` / `make dev-run` |
 
 Порты БД/MinIO в базовом файле не публикуются: наружу на хост не должно
 выходить ничего лишнего, а локальному хостовому приложению доступ дают
@@ -140,24 +173,35 @@ spring-boot-docker-compose: при старте с профилем `host` мо�
 
 ### Запуск из IDEA
 
-1. `make dev-run` — поднять стек (БД, MinIO, Keycloak, наблюдаемость) в фоне;
-   либо не поднимать ничего: профиль `host` сделает это сам через
-   spring-boot-docker-compose (только infra+local-tools). Порт 8080
+1. `make dev-run` — поднять Vault, инфраструктуру и наблюдаемость в фоне
+   (БД, MinIO, Keycloak, Mimir/Tempo/OTel). Шаг обязателен: секреты живут в
+   Vault, без него приложение не стартует (`VAULT_FAIL_FAST=true`). Порт 8080
    контейнеры не занимают — приложение всегда на хосте.
 2. Открыть проект в IntelliJ IDEA (2025.2+): конфигурация
    `RealHelpDeskApplication` (`.run/RealHelpDeskApplication.run.xml`)
-   настроена — запуск через Maven (`spring-boot:run`, профили `dev,host`),
-   env — снапшот значений из `infrastructure/.env` (правки `.env`
-   не подхватываются, обновляйте env-карту run-конфига) с инлайн-переменными
-   `MINIO_ENDPOINT=http://127.0.0.1:9000` и
-   `OTLP_TRACING_ENDPOINT=http://localhost:4318/v1/traces`. Адрес трейсов в
-   env-карте дублирует дефолт `application-dev.properties` и не обязателен:
-   без него трейсы уходят туда же.
-3. Debug: приложение стартует за несколько секунд, подключаясь к
+   настроена — запуск через Maven (`spring-boot:run`, профили `dev,host`).
+   Env-карта содержит только несекретные значения (снапшот
+   `infrastructure/.env`: правки `.env` не подхватываются, обновляйте карту) и
+   `KC_JWK_SET_URI` на loopback — переменная окружения имеет приоритет над
+   `application-host.properties`, поэтому контейнерное имя `keycloak:8080` из
+   `.env` пришлось бы переопределять здесь. Секретов в карте нет: приложение
+   читает их из Vault.
+3. Адрес Vault и токен приложения run-конфиг берёт из
+   `infrastructure/.env.vault` — через Maven property
+   `spring-boot.run.jvmArguments=-Dspring.config.additional-location=optional:file:./infrastructure/.env.vault[.properties]`.
+   `make vault-render` перезаписывает файл, поэтому после перевыпуска токена
+   конфиг править не нужно.
+4. Debug: приложение стартует за несколько секунд, подключаясь к
    `127.0.0.1:5432`/`9000`/`25`.
 
-Для IDEA старше 2025.2 — плагин EnvFile и путь к `infrastructure/.env`
-на его вкладке.
+Альтернатива без env-карты — `make run-local`: `scripts/dev/load-env.sh`
+загружает `infrastructure/.env` и `infrastructure/.env.vault`, переводит
+адреса инфраструктуры на loopback и запускает `spring-boot:run`.
+Секреты (`DB_PASSWORD`, `CAPTCHA_HMAC_SECRET`, `MAIL_PASSWORD`,
+`MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`, `AXELIX_JWT_SIGNING_KEY`)
+скрипт из `.env` не экспортирует: OS-env приоритетнее импортов Vault, и
+значение из `.env` перекрыло бы Vault. Источник секретов хостового запуска —
+только Vault.
 
 ## Почта
 
@@ -166,8 +210,8 @@ spring-boot-docker-compose: при старте с профилем `host` мо�
 UI на `http://localhost:3000`), профиль compose `local-tools`.
 
 smtp4dev нужен dev и e2e: подтверждение email, передача владения порталом и
-оповещения отправляют письма, и сценарии забирают их через его REST API
-(`wait_mail` в `scripts/e2e-common.sh`).
+оповещения отправляют письма. Сценарии проверяют результат через API
+приложения; сами письма видны в UI smtp4dev.
 В интеграционных тестах (`mvn verify`) почту принимает GreenMail.
 
 Настройки — `spring.mail.*` в `infrastructure/.env`:
@@ -188,6 +232,48 @@ SMTP (`localhost`, `127.0.0.1`, контейнер `smtp`) — штатная к
 сервера отдаёт health-группа `smtp` (`/actuator/health/mail`, рукопожатие без
 письма, кэш 5 с); она вне readiness — недоступная почта не останавливает
 приём заявок.
+
+## Axelix
+
+Мониторинг приложения через Axelix: Master с веб-интерфейсом, стартер в
+classpath и Maven-плагин сборки. У всех трёх одна версия — property
+`axelix.version` в `pom.xml`; тег образа Master в
+`infrastructure/docker-compose.yaml` обязан совпадать с ним
+(`AxelixVersionConsistencyTest`).
+
+Контур — только dev: self-registration включён в `application-dev.properties`,
+Master поднимается в профиле compose `local-tools`.
+
+| Что | Значение |
+|---|---|
+| UI Master | `http://localhost:2935`, вход `admin/admin` (локальный trial, публикуется на `127.0.0.1`) |
+| Профиль compose | `local-tools`, сервис `axelix`, том `axelix_data` (SQLite) |
+| `make axelix-up` / `axelix-down` / `axelix-logs` | Поднять / остановить / смотреть логи Master |
+| `axelix.sbs.discovery.master-url` | `http://localhost:2935/api/internal/service/register` |
+| `axelix.sbs.discovery.instance-actuator-url` | `http://host.docker.internal:${MANAGEMENT_PORT:8081}/actuator` — Master опрашивает управляющий порт из контейнера |
+| `axelix.sbs.discovery.instance-name` | `realhelpdesk-api` |
+
+Обновление версии Master:
+
+```bash
+make axelix-down
+docker volume rm realhelpdesk_axelix_data
+make axelix-up
+```
+
+Maven-плагин на фазе `validate` генерирует `META-INF/axelix-info.properties`
+(версия сборки, git-коммит, ветка) и `META-INF/axelix/dependencies.cdx.json`
+(CycloneDX SBOM); оба уходят в Master при регистрации.
+
+`/actuator/axelix-*` живут на управляющем порту и проверяют JWT Master внутри
+стартера (`ManagementSecurityConfiguration` их только пропускает мимо
+Basic-кредов скрейпа). Ключ подписи `AXELIX_JWT_SIGNING_KEY` хранится в Vault
+(`secret/realhelpdesk/axelix`): приложение читает его через
+`axelix.sbs.auth.jwt.signing-key`, Master получает из `.env.runtime` как
+`AXELIX_MASTER_AUTH_JWT_SIGNINGKEY`. Один ключ на оба процесса обязателен —
+при несовпадении Master не сможет читать `/actuator/axelix-*`. Пустой ключ
+не допускается: без него Master и приложение подписывают токены общеизвестным
+встроенным дефолтом.
 
 ## Миграции БД
 

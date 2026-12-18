@@ -10,10 +10,11 @@
 make env && make dev-run && make run-local
 ```
 
-`make env` создаёт `infrastructure/.env` с секретами, `make dev-run` поднимает
-инфраструктуру и наблюдаемость (приложение в контейнер не собирается),
-`make run-local` запускает приложение на хосте; токены выпускает Keycloak.
-Адреса
+`make env` создаёт `infrastructure/.env` из шаблона (секретов в шаблоне нет),
+`make dev-run` инициализирует Vault, генерирует и сохраняет секреты в Vault,
+собирает `infrastructure/.env.runtime`/`.env.vault` и поднимает инфраструктуру
+и наблюдаемость (приложение в контейнер не собирается), `make run-local`
+запускает приложение на хосте; токены выпускает Keycloak. Адреса
 поднятых сервисов (API, Swagger, Actuator, smtp4dev, Keycloak) —
 [таблица в §2.1](#21-dev-контур-первый-запуск).
 
@@ -23,25 +24,24 @@ make env && make dev-run && make run-local
 make env
 ```
 
-Создаёт `infrastructure/.env` из шаблона и генерирует пустые секреты
-случайными значениями. Существующий `.env` скрипт не меняет.
+Создаёт `infrastructure/.env` из шаблона. Существующий `.env` скрипт не меняет.
 
-Заполнить секреты в `infrastructure/.env` — в шаблоне это пустые строки,
-без них стек не поднимется:
+```bash
+make dev-run
+```
 
-| Секрет | Чем заполнить |
-|---|---|
-| `CAPTCHA_HMAC_SECRET` | случайная строка от 32 символов |
-| `DB_PASSWORD` | любой пароль PostgreSQL |
-| `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | учётная запись MinIO |
-| `METRICS_PASSWORD` | пароль сервисной учётки скрейпа метрик |
-| `KEYCLOAK_DB_PASSWORD` | пароль отдельного кластера PostgreSQL для Keycloak |
+Инициализирует Vault (unseal-ключ и токены — в `infrastructure/.vault/bootstrap.env`),
+применяет политики, переносит секреты из `infrastructure/.env` в Vault
+(заполненные пути не перезаписываются; для осознанной перезаписи —
+`VAULT_SEED_FORCE=true make vault-seed`), собирает
+`infrastructure/.env.runtime` (compose) и `infrastructure/.env.vault`
+(приложение), поднимает инфраструктуру и наблюдаемость, синхронизирует
+пароли тестовых пользователей Keycloak с Vault.
 
-`MAIL_PASSWORD` нужен только для внешнего SMTP, `KEYCLOAK_ADMIN_PASSWORD` —
-только если стенд Keycloak доступен не только вам.
-
-`make env` генерирует все перечисленные значения автоматически — руками их
-заполнять не нужно, если стенд локальный.
+Секреты в `.env` заполнять не нужно: пустые ключи `vault-seed` генерирует сам
+(`openssl rand -hex 32`), кроме `MAIL_PASSWORD` (нужен только внешнему SMTP) и
+`KEYCLOAK_ADMIN_PASSWORD` (дефолт `admin`, как у `KC_BOOTSTRAP_ADMIN_PASSWORD`).
+Значения видны только в Vault (`http://127.0.0.1:8200/ui`).
 
 ---
 
@@ -117,11 +117,11 @@ make dev-run       # инфраструктура + наблюдаемость �
 В IntelliJ IDEA (2025.2+) конфигурация `RealHelpDeskApplication`
 (`.run/RealHelpDeskApplication.run.xml`) уже настроена: запуск через Maven
 (`spring-boot:run`, профили `dev,host`) — фазы validate не обходятся
-IDE-сборкой. Файл коммитится в git и хранит настройки запуска IDE и
-переменные окружения для локального старта — после клона репозитория
-конфигурация готова к работе. Env — снапшот значений из
-`infrastructure/.env` с инлайн-оверрайдами, а не ссылка на файл: правки
-`.env` запуском из IDEA не подхватываются — обновляйте env-карту.
+IDE-сборкой. Файл коммитится в git и хранит только несекретные значения:
+секретов в env-карте нет, приложение читает их из Vault. Адрес Vault и токен
+подключает Maven property
+`spring-boot.run.jvmArguments=-Dspring.config.additional-location=optional:file:./infrastructure/.env.vault[.properties]` —
+после `make vault-render` конфиг править не нужно.
 Кнопка Debug — приложение стартует за несколько секунд против
 `127.0.0.1:5432`/`9000`/`25`. Альтернатива без IDEA: `make run-local`.
 
@@ -130,9 +130,8 @@ IDE-сборкой. Файл коммитится в git и хранит нас�
 **На хосте** (быстрый, штатный dev-путь):
 
 ```bash
-make dev-run        # инфраструктура + наблюдаемость в фоне (один раз)
-# Debug в IDEA (конфиг RealHelpDeskApplication, профили dev,host) —
-# при отсутствии стека инфру поднимет spring-boot-docker-compose сам;
+make dev-run        # Vault + инфраструктура + наблюдаемость в фоне (один раз)
+# Debug в IDEA (конфиг RealHelpDeskApplication, профили dev,host);
 # либо CLI:
 make run-local  # spring-boot:run на хосте (нужен JDK 25+)
 ```
@@ -141,9 +140,9 @@ make run-local  # spring-boot:run на хосте (нужен JDK 25+)
 JVM hot-swap меняет тела методов без рестарта.
 
 Профиль `host` (`application-host.properties`) переводит адреса на loopback
-(`127.0.0.1:5432`, `9000`, `25`) и поднимает infra через
-spring-boot-docker-compose. OS-env перекрывает профильные файлы: оба
-run-конфига инлайном задают `MINIO_ENDPOINT=http://127.0.0.1:9000`;
+(`127.0.0.1:5432`, `9000`, `25`). OS-env перекрывает профильные файлы:
+`KC_JWK_SET_URI` из `.env` указывает на `keycloak:8080`, поэтому run-конфиг
+IDEA задаёт loopback-адрес инлайном, а `make run-local` подставляет его сам.
 `TRUST_PROXY_HEADERS`/`CLIENT_IP_FORWARDED_INDEX` в `make run-local`
 экспортируются явно, в IDEA берутся из дефолтов схемы (`false`/`0` в
 `application.properties`). Трейсы в dev идут в Tempo без переменных: адрес
@@ -203,8 +202,9 @@ E2E-прогон собирается из целей вручную: запус
 (`make run-local`) → `make e2e-all`.
 
 Отдельно: `ApplicationConfigSchemaTest` сверяет парность ключей между
-`application*.properties` (`${VAR}` без дефолтов) и `infrastructure/.env.dev.example` —
-сломали схему → упал `make test`.
+`application*.properties` (`${VAR}` без дефолтов) и `infrastructure/.env.dev.example`,
+а для секретов проверяет путь Vault в политике `rhd-app` и запись в
+`scripts/vault/seed-from-env.sh` — сломали схему → упал `make test`.
 
 ### E2E-тесты
 
@@ -270,7 +270,8 @@ k6. Пул пользователей сидируется через Keycloak A
 `docker-compose.override.yaml`:
 
 ```bash
-set -a && . infrastructure/.env && set +a
+source scripts/dev/dotenv.sh
+load_dotenv_file infrastructure/.env.runtime   # DB_PASSWORD из Vault (make vault-render)
 ./mvnw -q liquibase:update \
   -Dliquibase.url=jdbc:postgresql://127.0.0.1:5432/desk \
   -Dliquibase.username=user -Dliquibase.password="$DB_PASSWORD" \
@@ -287,6 +288,10 @@ make dev-down--del-volumes   # чистая dev-база: тома БД/MinIO у
 make dev-openapi        # вытащить спеку с запущенного стека → openapi.json
 make dev-openapi-types  # TypeScript-типы → web/src/api/schema.d.ts (нужен npx)
 ```
+
+Порт берётся из `SERVER_PORT` в `infrastructure/.env` (по умолчанию 8080), переопределяется `APP_PORT=…`.
+Если по адресу не OpenAPI (приложение не запущено или порт занят чужим процессом), цель падает
+с ошибкой, а прежний `openapi.json` остаётся нетронутым.
 
 ---
 
@@ -323,3 +328,13 @@ make dev-openapi-types  # TypeScript-типы → web/src/api/schema.d.ts (ну�
 | `e2e-portal-access-kc.sh` | порталы через Bearer-токен Keycloak (CRUD) |
 | `e2e-notifications-kc.sh` | уведомления через Bearer-токен Keycloak |
 | `e2e-ratelimit.sh` | бакеты рейт-лимитов, `429` и `Retry-After`; в `e2e-all` не входит — логика покрыта `RateLimitServiceTest` |
+| `e2e-credentials.sh` | Не сценарий: общий источник кредов тестовых пользователей — читает `KC_DEV_*` из `infrastructure/.env.runtime`, явные `USER_PASS`/`OPER_PASS` приоритетнее | `source` из `e2e-*.sh` |
+
+### `scripts/vault/` — секреты локального стенда
+
+| Скрипт | Назначение | Вызывается из |
+|---|---|---|
+| `vault-init.sh` | Ждёт API Vault, при первом запуске делает `operator init` (1 ключ) и сохраняет unseal-ключ и токены в `infrastructure/.vault/bootstrap.env`, после рестарта распечатывает, применяет политики `rhd-app`/`rhd-renderer`, создаёт токены | `make vault-init`, `make vault-seed` |
+| `seed-from-env.sh` | Переносит секреты из `infrastructure/.env` в `secret/realhelpdesk/*`; пустые ключи генерирует, заполненные пути не перезаписывает (перезапись — `VAULT_SEED_FORCE=true`) | `make vault-seed`, `make vault-render` |
+| `render-env.sh` | Собирает `infrastructure/.env.runtime` (копия `.env` с секретами из Vault, для compose и Keycloak-скриптов) и `infrastructure/.env.vault` (адрес и токен приложения); права 600 | `make vault-render` |
+| `kc-sync-users.sh` | Идемпотентно сбрасывает пароли `user@example.com`/`operator@example.com` в Keycloak из `secret/realhelpdesk/keycloak-users` (realm больше не хранит credentials) | `make vault-kc-sync`, `make dev-run` |

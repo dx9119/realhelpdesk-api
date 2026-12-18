@@ -19,6 +19,11 @@
 не существует. Нужен поиск по логам — перенаправляйте вывод
 (`make run-local 2>&1 | tee app.log`) и ищите по `traceId` в файле.
 
+Axelix — не источник сигналов, а dev-инструмент поверх actuator: Master на
+`http://localhost:2935` опрашивает `/actuator/axelix-*` управляющего порта
+(bean-граф, конфигурация, SBOM, метрики JVM, тред- и heap-дампы). Вне dev не
+используется; версия и настройка — [Axelix](../configuration.md#axelix).
+
 Приложение не зависит от стека: в non-dev профилях экспорт отключён
 (пустой `OTLP_TRACING_ENDPOINT` — noop SDK), метрики живут на
 management-порту, логи пишутся в stdout как обычно. В dev-профиле экспорт

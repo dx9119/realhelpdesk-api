@@ -20,6 +20,8 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- Spring Cloud 2025.1.x (Oakwood) совместим с Boot 4.0.x/4.1.x -->
+        <spring-cloud.version>2025.1.5</spring-cloud.version>
         <jjwt.version>0.13.0</jjwt.version>
         <hibernate.validator.version>9.1.4.Final</hibernate.validator.version>
         <maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
@@ -47,7 +49,8 @@
         <spotbugs-maven-plugin.version>4.9.6.0</spotbugs-maven-plugin.version>
         <spotbugs.version>4.9.6</spotbugs.version>
         <jacoco.version>0.8.14</jacoco.version>
-        <!-- Axelix: локальный trial — Master на хосте, self-registration через localhost -->
+        <!-- Axelix: локальный trial — Master на хосте, self-registration через localhost.
+             Версия стартера, плагина и образа Master держится одной (см. AxelixVersionConsistencyTest) -->
         <axelix.version>1.4.0</axelix.version>
 
         <!-- Пустое свойство для поздней подстановки @{argLine} (совместимость JaCoCo + Mockito agent) -->
@@ -56,6 +59,14 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- BOM Spring Cloud: версии клиента Vault выровнены с Boot 4.1.1 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!-- Переопределение транзитивной зависимости из minio (1.81) из-за CVE -->
             <dependency>
                 <groupId>org.bouncycastle</groupId>
@@ -109,6 +120,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- Vault: контекстные пути secret/realhelpdesk/* подключаются в
+             application.properties через spring.config.import; сервер — в
+             infrastructure/docker-compose.vault.yaml -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-vault-config</artifactId>
         </dependency>
 
         <dependency>

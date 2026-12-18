@@ -1,5 +1,7 @@
 package com.ukhanov.realhelpdesk.core.config;
 
+import java.util.List;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -8,6 +10,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.servers.Server;
 
 /**
  * Конфигурация OpenAPI-спеки (springdoc собирает её из контроллеров и DTO).
@@ -42,6 +45,9 @@ public class OpenApiConfiguration {
                                 выпускает Keycloak, подпись проверяется по JWK.
 
                                 Полные правила и коды ответов — docs/api.md."""))
+                // Относительный сервер: иначе springdoc подставит http://localhost:<порт>
+                // и спека разойдётся с контуром за reverse-proxy
+                .servers(List.of(new Server().url("/").description("Origin приложения")))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
     }
 }

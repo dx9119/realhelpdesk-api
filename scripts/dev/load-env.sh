@@ -19,23 +19,24 @@ fi
 # help desk, STATIC_CACHE_CONTROL=private, no-store) ломают shell-источникование,
 # поэтому файл загружается построчно как KEY=VALUE — так же, как читают его
 # docker (env_file) и IDEA (EnvFile).
-while IFS= read -r line || [[ -n "$line" ]]; do
-  case "$line" in
-    '' | '#'*) continue ;;
-    [A-Za-z_]*=*)
-      key=${line%%=*}
-      value=${line#*=}
-      # ${VAR:-default} из .env (compose-синтаксис, см. .env.dev.example) shell не
-      # раскрывает: приложение получило бы литерал и упало на circular placeholder.
-      # outer-переменная на хосте не задаётся, поэтому берём default — как compose.
-      if [[ $value == *'${'*':-'*'}' ]]; then
-        value=${value#*:-}
-        value=${value%\}}
-      fi
-      export "$key=$value"
-      ;;
-  esac
-done < "$ENV_FILE"
+# shellcheck source=./dotenv.sh
+source "$(dirname "${BASH_SOURCE[0]}")/dotenv.sh"
+load_dotenv_file "$ENV_FILE"
+
+# Секреты в окружение не попадают: OS-env приоритетнее ConfigData-импортов, поэтому
+# значение из .env перекрыло бы Vault. В .env они остаются только источником первого
+# vault-seed (seed-from-env.sh читает файл напрямую). Список сверяет
+# ApplicationConfigSchemaTest с VAULT_SECRET_KEYS.
+for _secret_key in DB_PASSWORD CAPTCHA_HMAC_SECRET MAIL_PASSWORD MINIO_ROOT_USER MINIO_ROOT_PASSWORD \
+  METRICS_PASSWORD AXELIX_JWT_SIGNING_KEY; do
+  unset "$_secret_key"
+done
+unset _secret_key
+
+# Токен Vault и адрес генерирует vault-render (файл в .gitignore): приложение
+# читает секреты из Vault, а не из окружения. Секреты compose (.env.runtime)
+# сюда намеренно не загружаются — они не должны перекрывать Vault через OS-env.
+load_dotenv_if_exists "${VAULT_ENV_FILE:-infrastructure/.env.vault}"
 
 # Дефолты compose-интерполяции (:-) из infrastructure/docker-compose.yaml.
 export OTLP_TRACING_ENDPOINT="${OTLP_TRACING_ENDPOINT:-http://localhost:4318/v1/traces}"

@@ -535,8 +535,7 @@
     "example": {
       "question": "Как восстановить пароль?",
       "answer": "Откройте форму входа и нажмите «Забыли пароль» — на email придёт ссылка сброса.",
-      "categoryId": 3,
-      "portalId": null
+      "categoryId": 3
     },
     "fields": {
       "question": "Вопрос статьи, до 500 символов",
@@ -606,6 +605,14 @@
       "userPlatformSource": "Источник регистрации: LOCAL, TELEGRAM, KEYCLOAK",
       "createdAt": "Момент регистрации, ISO-8601 UTC",
       "version": "Версия для If-Match; при устаревшей версии — 412"
+    }
+  },
+  "HealthResponse": {
+    "description": "Состояние приложения: liveness-проба без проверки зависимостей",
+    "example": { "status": "UP", "timestamp": "2026-01-15T10:30:00Z" },
+    "fields": {
+      "status": "Признак работоспособности",
+      "timestamp": "Момент ответа, ISO-8601 UTC"
     }
   }
 }

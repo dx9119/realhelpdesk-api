@@ -109,10 +109,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # Креды скрейпа: sys.env() в config.alloy читает METRICS_USER/METRICS_PASSWORD.
-    env_file:
-      - ./.env
+    # env_file здесь нет: значения приходят через environment, а compose берёт их
+    # из render-файла секретов (--env-file infrastructure/.env.runtime у make-целей).
     environment:
-      METRICS_PASSWORD: "${METRICS_PASSWORD:?METRICS_PASSWORD is required - copy infrastructure/.env.dev.example to infrastructure/.env}"
+      METRICS_USER: "${METRICS_USER:-prometheus}"
+      METRICS_PASSWORD: "${METRICS_PASSWORD:?METRICS_PASSWORD is required - run make vault-render}"
     volumes:
       - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - alloy_data:/var/lib/alloy

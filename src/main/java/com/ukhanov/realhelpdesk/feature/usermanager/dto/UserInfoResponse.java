@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "Профиль пользователя, возвращаемый GET /users/profile")
 public record UserInfoResponse(@Schema(description = "Внутренний идентификатор", example = "1") Long id,
 
-        @Schema(description = "Внешний идентификатор (Keycloak / SSO)", example = "abc-123") Long externalId,
+        @Schema(description = "Внешний идентификатор (Keycloak / SSO)", example = "1001") Long externalId,
 
         @Schema(description = "Имя", example = "Иван") String firstName,
 
@@ -25,7 +25,7 @@ public record UserInfoResponse(@Schema(description = "Внутренний ид�
 
         @Schema(description = "Email подтверждён", example = "true") boolean emailVerified,
 
-        @Schema(description = "Роль пользователя", example = "USER") UserRole userRole,
+        @Schema(description = "Роль пользователя", example = "ROLE_USER") UserRole userRole,
 
         @Schema(description = "Статус аккаунта", example = "ACTIVE") UserStatus userStatus,
 

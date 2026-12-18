@@ -19,10 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Контракт конфигурации приложения: {@code application.properties} и {@code application-domains.properties} (домены) —
  * обязательные переменные окружения вида {@code ${VAR}} или {@code ${VAR:default}}. Значения по умолчанию задаются в
- * properties; секреты и специфичные для среды ключи (MAIL_HOST, CORS_ALLOWED_ORIGINS, DB_URL, MINIO_ENDPOINT) — без
- * дефолтов, чтобы приложение валилось при отсутствии. Приложение запускается на хосте, поэтому единственное место
- * значений — {@code infrastructure/.env.dev.example} (шаблон, из которого {@code make env} делает
- * {@code infrastructure/.env}); в Docker-контейнере приложение не живёт и своего окружения не имеет.
+ * properties; специфичные для среды несекретные ключи (MAIL_HOST, CORS_ALLOWED_ORIGINS, DB_URL, MINIO_ENDPOINT) — без
+ * дефолтов, чтобы приложение валилось при отсутствии, и объявлены в {@code infrastructure/.env.dev.example} (шаблон, из
+ * которого {@code make env} делает {@code infrastructure/.env}). Секреты в шаблоне не хранятся: их источник — Vault,
+ * контракт секрета — путь в политике {@code rhd-app.hcl} и запись в сиде {@code scripts/vault/seed-from-env.sh}.
  *
  * <p>
  * Файлы читаются напрямую по пути {@code src/main/resources/...}, а не с classpath, поэтому на результат не влияет даже
@@ -104,11 +104,12 @@ class ApplicationConfigSchemaTest {
      * Ключи {@code infrastructure/.env.dev.example}, которых нет в схеме приложения. {@code JAVA_} — JVM-флаги запуска
      * (heap dump, JFR, JMX, -Xmx), их читает JVM, а не Spring. {@code KC_}/{@code KEYCLOAK_} — настройки самого сервиса
      * Keycloak (профиль local-tools): {@code KC_HOSTNAME}, креды администратора и БД realm'а приложение не читает, а
-     * набор ключей растёт вместе с версией Keycloak.
+     * набор ключей растёт вместе с версией Keycloak. {@code VAULT_PORT} — loopback-порт Vault для compose и
+     * vault-скриптов, приложение ходит по {@code VAULT_ADDR}.
      */
     private static final Set<String> NON_SCHEMA_ENV_PREFIXES = Set.of("JAVA_", "KC_", "KEYCLOAK_");
 
-    private static final Set<String> NON_SCHEMA_ENV_KEYS = Set.of("POSTGRES_USER", "POSTGRES_DB", "PORT");
+    private static final Set<String> NON_SCHEMA_ENV_KEYS = Set.of("POSTGRES_USER", "POSTGRES_DB", "PORT", "VAULT_PORT");
 
     /**
      * Переменные без дефолта, которые объявляет не шаблон {@code .env}, а механизм запуска.
@@ -119,17 +120,23 @@ class ApplicationConfigSchemaTest {
     private static final Set<String> RUNTIME_SET_VARIABLES = Set.of("SPRING_PROFILES_ACTIVE");
 
     /**
-     * Секреты в {@code infrastructure/.env.dev.example}: они содержат и базовые значения, и пустые строки секретов —
-     * поэтому при сверке со схемой они исключаются (их место в контракте — обязательность, а не значение).
+     * Секреты, которые приложение читает из Vault ({@code spring.config.import=...vault://secret/realhelpdesk/...}). В
+     * {@code infrastructure/.env.dev.example} их быть не должно: шаблон описывает только несекретные ключи среды.
+     * Контракт секрета — путь Vault в {@code rhd-app.hcl} и запись в сиде {@code scripts/vault/seed-from-env.sh}.
      */
-    private static final Set<String> ENV_EXAMPLE_SECRET_KEYS = Set.of("CAPTCHA_HMAC_SECRET", "DB_PASSWORD",
-            "MAIL_PASSWORD", "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "METRICS_PASSWORD");
+    private static final Set<String> VAULT_SECRET_KEYS = Set.of("CAPTCHA_HMAC_SECRET", "DB_PASSWORD", "MAIL_PASSWORD",
+            "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "METRICS_PASSWORD", "AXELIX_JWT_SIGNING_KEY");
 
-    /**
-     * Секреты локального Keycloak: сервис keycloak живёт в профиле local-tools, его креды нужны только локальному
-     * стенду.
-     */
-    private static final Set<String> DEV_ONLY_SECRET_KEYS = Set.of("KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_DB_PASSWORD");
+    /** Секреты инфраструктуры (приложение их не читает): нужны compose-сервисам, Keycloak и его скриптам. */
+    private static final Set<String> VAULT_INFRA_SECRET_KEYS = Set.of("KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_DB_PASSWORD",
+            "KC_DEV_USER_PASSWORD", "KC_DEV_OPERATOR_PASSWORD");
+
+    /** Пути Vault под секреты приложения: совпадают с {@code spring.config.import} и политикой {@code rhd-app}. */
+    private static final Set<String> VAULT_APP_PATHS = Set.of("db", "captcha", "mail", "minio", "metrics", "axelix");
+
+    private static final Path VAULT_APP_POLICY = Path.of("infrastructure", "vault", "policies", "rhd-app.hcl");
+    private static final Path VAULT_SEED_SCRIPT = Path.of("scripts", "vault", "seed-from-env.sh");
+    private static final Path VAULT_LOAD_ENV_SCRIPT = Path.of("scripts", "dev", "load-env.sh");
 
     @Test
     @DisplayName("application*.properties — чистая схема: только обязательные ${VAR}, без дефолтов и литералов")
@@ -176,20 +183,64 @@ class ApplicationConfigSchemaTest {
                 .flatMap(value -> variables(value).stream())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        Set<String> declaredValues = appKeysOfEnvExample(ENV_DEV_EXAMPLE, allExampleSecrets());
+        Set<String> declaredValues = appKeysOfEnvExample(ENV_DEV_EXAMPLE);
 
         // then
         assertThat(declaredValues)
                 .as("объявленный ключ не читается схемой application*.properties — лишний в окружении")
                 .isSubsetOf(allVariables);
-        // Проверка обязательных переменных берёт ВСЕ ключи шаблона (включая секреты): обязательность
-        // секрета в контракте именно в том, что он без дефолта и объявлен в .env.
+        // Обязательные несекретные переменные (без дефолта) объявляет шаблон. Секреты приходят из Vault:
+        // их контракт — сид и политика, а не infrastructure/.env.dev.example.
         // RUNTIME_SET_VARIABLES вычитаются — их объявляет не шаблон, а механизм запуска.
         Set<String> expectedDeclared = new LinkedHashSet<>(requiredVariables);
         expectedDeclared.removeAll(RUNTIME_SET_VARIABLES);
+        expectedDeclared.removeAll(VAULT_SECRET_KEYS);
         assertThat(allEnvKeys(ENV_DEV_EXAMPLE))
-                .as("обязательные переменные (без дефолта) объявлены в infrastructure/.env.dev.example")
+                .as("обязательные несекретные переменные (без дефолта) объявлены в infrastructure/.env.dev.example")
                 .containsAll(expectedDeclared);
+
+        assertThat(allEnvKeys(ENV_DEV_EXAMPLE))
+                .as("секреты не возвращаются в шаблон: их источник — Vault")
+                .doesNotContainAnyElementsOf(VAULT_SECRET_KEYS);
+    }
+
+    @Test
+    @DisplayName("Секреты приложения: путь Vault в spring.config.import и политике rhd-app, запись в сиде")
+    void vaultSecrets_declaredInSeedAndPolicy_noUndeclaredSecrets() throws Exception {
+
+        // given
+        Properties schema = loadSchema();
+        String imports = schema.getProperty("spring.config.import", "");
+        String policy = Files.readString(VAULT_APP_POLICY, StandardCharsets.UTF_8);
+
+        // when
+        String seed = Files.readString(VAULT_SEED_SCRIPT, StandardCharsets.UTF_8);
+
+        // then
+        for (String path : VAULT_APP_PATHS) {
+            assertThat(imports)
+                    .as("spring.config.import подключает vault://secret/realhelpdesk/" + path)
+                    .contains("vault://secret/realhelpdesk/" + path);
+            assertThat(policy)
+                    .as("политика rhd-app разрешает чтение secret/data/realhelpdesk/" + path)
+                    .contains("path \"secret/data/realhelpdesk/" + path + "\"");
+        }
+
+        // Сид вызывает seed_path <path> <KEY>... — каждый секрет должен попасть в Vault, иначе приложение
+        // не получит значение и упадёт на старте.
+        for (String key : VAULT_SECRET_KEYS) {
+            assertThat(seed).as("сид Vault записывает " + key).contains(key);
+        }
+        for (String key : VAULT_INFRA_SECRET_KEYS) {
+            assertThat(seed).as("сид Vault записывает инфраструктурный секрет " + key).contains(key);
+        }
+
+        // OS-env приоритетнее ConfigData-импортов: секрет, оставшийся в окружении хостового запуска, перекрыл бы
+        // значение из Vault. load-env.sh снимает каждый секрет из окружения.
+        String loadEnv = Files.readString(VAULT_LOAD_ENV_SCRIPT, StandardCharsets.UTF_8);
+        for (String key : VAULT_SECRET_KEYS) {
+            assertThat(loadEnv).as("load-env.sh снимает из окружения " + key).contains(key);
+        }
     }
 
     @Test
@@ -204,7 +255,7 @@ class ApplicationConfigSchemaTest {
         assertThat(schema.getProperty("spring.jpa.hibernate.ddl-auto")).as("режим схемы задан в коде, а не в окружении")
                 .isEqualTo("validate");
 
-        assertThat(appKeysOfEnvExample(ENV_DEV_EXAMPLE, allExampleSecrets()))
+        assertThat(appKeysOfEnvExample(ENV_DEV_EXAMPLE))
                 .as("переменной ddl-auto в infrastructure/.env.dev.example быть не должно")
                 .doesNotContain("JPA_DDL_AUTO");
 
@@ -247,27 +298,19 @@ class ApplicationConfigSchemaTest {
         return variables;
     }
 
-    /** Все секреты, которые должны быть в .env.dev.example (общие + dev-специфичные Keycloak). */
-    private static Set<String> allExampleSecrets() {
-        Set<String> s = new LinkedHashSet<>(ENV_EXAMPLE_SECRET_KEYS);
-        s.addAll(DEV_ONLY_SECRET_KEYS);
-        return s;
-    }
-
     /**
      * Ключи приложения в {@code infrastructure/.env.dev.example}: только имя до первого {@code =}, комментарии и пустые
      * строки пропускаются. Значения здесь не проверяются — их смысл зависит от ключа, а не от формы. JVM-флаги,
      * инфраструктурные ключи compose и секреты исключаются.
      */
-    private Set<String> appKeysOfEnvExample(Path envFile, Set<String> expectedSecrets) throws Exception {
+    private Set<String> appKeysOfEnvExample(Path envFile) throws Exception {
         assertThat(Files.exists(envFile)).as(envFile.toString()).isTrue();
         Set<String> keys = new LinkedHashSet<>(allEnvKeys(envFile));
         assertThat(keys).as(envFile.toString()).isNotEmpty();
-        assertThat(keys).as(envFile.toString() + ": содержит все секреты").containsAll(expectedSecrets);
         return keys.stream()
                 .filter(key -> NON_SCHEMA_ENV_PREFIXES.stream().noneMatch(key::startsWith))
                 .filter(key -> !NON_SCHEMA_ENV_KEYS.contains(key))
-                .filter(key -> !ENV_EXAMPLE_SECRET_KEYS.contains(key))
+                .filter(key -> !VAULT_SECRET_KEYS.contains(key))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 

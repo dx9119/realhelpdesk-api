@@ -21,10 +21,10 @@ make dev-run     # dev-контур: стек приложения + наблю�
 make dev-down    # остановить инфраструктуру (тома целы)
 ```
 
-Креды скрейпа (`METRICS_USER` и `METRICS_PASSWORD` из `infrastructure/.env`)
-приходят в контейнер alloy env-файлом; `config.alloy`
-читает их через `sys.env()` для basic_auth при скрейпе `app:8081` — на хосте
-файлов с секретами не остаётся.
+Креды скрейпа (`METRICS_USER` и `METRICS_PASSWORD` из `infrastructure/.env.runtime`,
+сам секрет — в Vault) compose передаёт в контейнер alloy через `environment`;
+`config.alloy` читает их через `sys.env()` для basic_auth при скрейпе `app:8081` —
+на хосте файлов с секретами не остаётся.
 
 ## Метрики и трейсы из консоли
 
