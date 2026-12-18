@@ -1,6 +1,10 @@
 # CI/CD Requirements
 CRITICAL WORKFLOW: Edit code -> Run `make check-ci-all` -> If failed: **REPORT** errors & fix options to user -> **PAUSE & WAIT** for explicit approval (NEVER auto-fix) -> Apply approved fix -> Re-run `make check-ci-all`. Finish/commit ONLY when exit code is 0.
 
+`make check-ci-all` runs both CI jobs from `.github/workflows/ci.yml`:
+- CI / Maven (checkstyle, spotless, verify): `make check-maven` = `./mvnw -B spotless:check checkstyle:check verify`
+- CI / Статические проверки (gitleaks): `make check-secrets`
+
 PROTECTED QUALITY GATES: NEVER modify `pom.xml` (build/quality-plugin sections), `config/checkstyle/**` (incl. `suppressions.xml`), `config/spotbugs/**`, `config/eclipse/**`, or guard tests (`ArchitectureTest`, `OpenApiDocumentationGuardTest`) without explicit user approval. When a quality gate fails, fix the code — never weaken the rule, add suppressions, or extend exclude lists on your own.
 
 FOREIGN / UNEXPECTED CHANGES: NEVER revert, overwrite, or delete unrecognized changes or uncommitted edits that you did not make. Assume all external modifications are intentional and required. If you encounter unexpected changes or conflicts: **PAUSE**, ask the user clarifying questions about them, and **WAIT** for explicit instructions before proceeding.

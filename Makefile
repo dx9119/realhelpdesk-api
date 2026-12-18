@@ -41,7 +41,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
         axelix-up axelix-down axelix-logs \
         vault-up vault-init vault-seed vault-render vault-kc-sync vault-down \
         env dev-openapi dev-openapi-types \
-        check-ci-all check-code-style check-secrets \
+        check-ci-all check-code-style check-secrets check-maven \
         load-smoke load-full .load-up \
         e2e-reset-limits \
         e2e-ratelimit \
@@ -138,12 +138,18 @@ axelix-down: ## Остановить Axelix Master (том axelix_data сохр�
 axelix-logs: ## Логи Axelix Master
 	$(COMPOSE) --profile local-tools logs -f axelix
 
-## --- Проверки перед коммитом (те же, что job docker в .github/workflows/ci.yml) ---
+## --- Проверки перед коммитом (те же, что job'ы в .github/workflows/ci.yml) ---
 
+# Job CI / Статические проверки (gitleaks)
 check-secrets: ## gitleaks: секреты в дереве и истории коммитов (как в CI)
 	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --redact
 
-check-ci-all: check-secrets ## Все быстрые CI-проверки локально: gitleaks
+# Job CI / Maven (checkstyle, spotless, verify) — одной командой, как в CI
+check-maven: ## Maven-проверки CI: spotless:check, checkstyle:check, verify
+	$(MVN) -B spotless:check checkstyle:check verify
+
+# Оба job'а CI: gitleaks + Maven (стиль, юнит- и интеграционные тесты)
+check-ci-all: check-secrets check-maven ## Все CI-проверки локально: gitleaks + spotless/checkstyle/verify
 
 ## --- OpenAPI (нужно запущенное приложение; порт берётся из SERVER_PORT в infrastructure/.env) ---
 
