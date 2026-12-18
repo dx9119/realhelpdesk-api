@@ -134,15 +134,10 @@ check "$($PSQL "select user_role from users where email='$USER_EMAIL';" | tail -
 
 # Realm-пользователи фиксированы, имя портала — тоже, а лимит порталов
 # на владельца — 2: без зачистки повторный прогон получает 409 на
-# POST /portals. FK без ON DELETE CASCADE — удаляем в порядке зависимостей.
+# POST /portals. FK без ON DELETE CASCADE — порядок удаления в portal_cleanup_sql.
+source "$(dirname "$0")/dev/portal-cleanup.sh"
 step "Очистка артефактов прошлых прогонов"
-if $PSQL "delete from notifications where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from message_model where ticket_id in (select t.id from ticket_model t join portals p on p.id=t.portal_id join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from ticket_model where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from portal_transfer_requests where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from portal_access where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from portal_history where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL');
-delete from portals where owner_id in (select id from users where email='$USER_EMAIL');" >/dev/null 2>&1; then
+if $PSQL "$(portal_cleanup_sql "select p.id from portals p join users u on u.id=p.owner_id where u.email='$USER_EMAIL'")" >/dev/null 2>&1; then
   echo "  OK   порталы $USER_EMAIL и связанные данные удалены"
 else
   echo "  FAIL очистка БД не удалась — postgres поднят? (make dev-run)"

@@ -7,7 +7,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-cid=$(docker compose -f infrastructure/docker-compose.yaml --profile infra ps -q postgres)
+# --env-file как в Makefile: compose интерполирует обязательные секреты
+# (AXELIX_JWT_SIGNING_KEY), которых нет в .env, — они лежат в .env.runtime.
+COMPOSE_ENV=()
+[[ -f infrastructure/.env.runtime ]] && COMPOSE_ENV=(--env-file infrastructure/.env.runtime)
+cid=$(docker compose "${COMPOSE_ENV[@]}" -f infrastructure/docker-compose.yaml --profile infra ps -q postgres)
 [[ -n "$cid" ]] || {
   echo "ОШИБКА: контейнер postgres не запущен — выполните make dev-run" >&2
   exit 1

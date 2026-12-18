@@ -148,12 +148,10 @@ echo "  OK   токен $OPER_EMAIL получен"
 
 step "Очистка артефактов прошлых прогонов"
 # Статьи удаляются раньше категорий (FK category_id), категории — раньше портала.
+source "$(dirname "$0")/dev/portal-cleanup.sh"
 if $PSQL "delete from knowledgebase_articles where lower(question) like '$KB%';
 delete from knowledgebase_categories where lower(name) like '$KB%';
-delete from notifications where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email in ('$USER_EMAIL','$OPER_EMAIL') and p.name like '$KB%');
-delete from portal_history where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email in ('$USER_EMAIL','$OPER_EMAIL') and p.name like '$KB%');
-delete from portal_access where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email in ('$USER_EMAIL','$OPER_EMAIL') and p.name like '$KB%');
-delete from portals where owner_id in (select id from users where email in ('$USER_EMAIL','$OPER_EMAIL')) and name like '$KB%';" >/dev/null 2>&1; then
+$(portal_cleanup_sql "select p.id from portals p join users u on u.id=p.owner_id where u.email in ('$USER_EMAIL','$OPER_EMAIL') and p.name like '$KB%'")" >/dev/null 2>&1; then
   echo "  OK   артефакты базы знаний удалены"
 else
   echo "  FAIL очистка БД не удалась — postgres поднят? (make dev-run)"

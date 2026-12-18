@@ -1,9 +1,11 @@
 # CI/CD Requirements
-CRITICAL WORKFLOW: Edit code -> Run `make check-ci-all` -> If failed: **REPORT** errors & fix options to user -> **PAUSE & WAIT** for explicit approval (NEVER auto-fix) -> Apply approved fix -> Re-run `make check-ci-all`. Finish/commit ONLY when exit code is 0.
+CRITICAL WORKFLOW: Edit code -> Run `make check-ci-all` -> Run `make e2e-all` -> If failed: **REPORT** errors & fix options to user -> **PAUSE & WAIT** for explicit approval (NEVER auto-fix) -> Apply approved fix -> Re-run checks. Finish/commit ONLY when exit code is 0.
 
 `make check-ci-all` runs both CI jobs from `.github/workflows/ci.yml`:
 - CI / Maven (checkstyle, spotless, verify): `make check-maven` = `./mvnw -B spotless:check checkstyle:check verify`
 - CI / Статические проверки (gitleaks): `make check-secrets`
+
+`make e2e-all` runs the Keycloak-contour E2E scenarios against the running app. Prerequisites: `make dev-run` (infra) and `make run-local` (app on the host); the E2E targets themselves do not start containers.
 
 PROTECTED QUALITY GATES: NEVER modify `pom.xml` (build/quality-plugin sections), `config/checkstyle/**` (incl. `suppressions.xml`), `config/spotbugs/**`, `config/eclipse/**`, or guard tests (`ArchitectureTest`, `OpenApiDocumentationGuardTest`) without explicit user approval. When a quality gate fails, fix the code — never weaken the rule, add suppressions, or extend exclude lists on your own.
 

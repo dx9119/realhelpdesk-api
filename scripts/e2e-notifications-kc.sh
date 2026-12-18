@@ -146,15 +146,10 @@ echo "  OK   токен $OPER_EMAIL получен"
 # непрочитанных и preferences переживают прогон: без зачистки повторный
 # запуск расходится в проверках (409 на POST /portals, ненулевые счётчики,
 # отключённые прошлым прогоном события). FK без ON DELETE CASCADE —
-# удаляем в порядке зависимостей.
+# порядок удаления в portal_cleanup_sql.
+source "$(dirname "$0")/dev/portal-cleanup.sh"
 step "Очистка артефактов прошлых прогонов"
-if $PSQL "delete from notifications where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from message_model where ticket_id in (select t.id from ticket_model t join portals p on p.id=t.portal_id join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from ticket_model where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from portal_transfer_requests where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from portal_access where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from portal_history where portal_id in (select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL');
-delete from portals where owner_id in (select id from users where email='$OPER_EMAIL');
+if $PSQL "$(portal_cleanup_sql "select p.id from portals p join users u on u.id=p.owner_id where u.email='$OPER_EMAIL'")
 delete from notifications where recipient_id in (select id from users where email in ('$USER_EMAIL','$OPER_EMAIL'));
 delete from user_notification_preferences_events where preferences_id in (select id from user_notification_preferences where user_id in (select id from users where email in ('$USER_EMAIL','$OPER_EMAIL')));
 delete from user_notification_preferences where user_id in (select id from users where email in ('$USER_EMAIL','$OPER_EMAIL'));" >/dev/null 2>&1; then
