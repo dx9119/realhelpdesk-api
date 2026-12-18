@@ -8,6 +8,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.http.HttpStatus;
 
 import com.ukhanov.realhelpdesk.config.FakeAiChatClientFactory;
+import com.ukhanov.realhelpdesk.config.FakeChatModel;
 import com.ukhanov.realhelpdesk.core.ai.client.AiChatClientFactory;
 import com.ukhanov.realhelpdesk.core.ai.metrics.AiMetrics;
 import com.ukhanov.realhelpdesk.core.ai.secret.InMemoryAiSecretStore;
@@ -117,6 +118,29 @@ class AiProviderClientTest {
                 .isEqualTo(1.0);
         assertThat(meterRegistry.counter("ai.requests", "operation", "CHAT", "status", "FAILED").count())
                 .isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("call: пустой ответ модели → 502, метрики provider и FAILED")
+    void call_blankResponse_throwsProviderError() {
+
+        // given
+        secretStore.saveApiKey(PORTAL_ID, "secret-key");
+        ChatModel blankModel = new FakeChatModel("   ");
+        AiChatClientFactory factory = config -> ChatClient.builder(blankModel).build();
+        AiProviderClient client = providerClient(factory);
+
+        // when / then
+        assertThatThrownBy(() -> client.call(assistant, "system", "user", AiActivityOperation.REPLY_GENERATED, null))
+                .isInstanceOf(AiAssistantException.class)
+                .hasMessageContaining("пустой ответ")
+                .extracting(e -> ((AiAssistantException) e).getStatus())
+                .isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(meterRegistry.counter("ai.errors", "operation", "REPLY_GENERATED", "reason", "provider").count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.counter("ai.requests", "operation", "REPLY_GENERATED", "status", "FAILED").count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.find("ai.requests").tag("status", "SUCCESS").counter()).isNull();
     }
 
     @Test

@@ -91,7 +91,17 @@ public class AiProviderClient {
             metrics.error(operation, "provider");
             throw AiAssistantException.providerError("Провайдер ИИ вернул ошибку: " + outcome.error());
         }
-        return outcome.result();
+        AiCallResult result = outcome.result();
+        if (result.content() == null || result.content().isBlank()) {
+            // Модель с reasoning может исчерпать maxTokens на рассуждения и вернуть пустой content.
+            metrics.request(operation, AiActivityStatus.FAILED);
+            metrics.error(operation, "provider");
+            throw AiAssistantException.providerError("Провайдер ИИ вернул пустой ответ");
+        }
+        metrics.request(operation, AiActivityStatus.SUCCESS);
+        metrics.latency(operation, result.durationMs());
+        metrics.tokens(operation, result.promptTokens(), result.completionTokens());
+        return result;
     }
 
     private AiCallResult execute(ChatClient client, String systemPrompt, String userPrompt,
@@ -104,9 +114,6 @@ public class AiProviderClient {
         Integer promptTokens = usage == null ? null : usage.getPromptTokens();
         Integer completionTokens = usage == null ? null : usage.getCompletionTokens();
         Integer totalTokens = usage == null ? null : usage.getTotalTokens();
-        metrics.request(operation, AiActivityStatus.SUCCESS);
-        metrics.latency(operation, durationMs);
-        metrics.tokens(operation, promptTokens, completionTokens);
         return new AiCallResult(content == null ? "" : content, promptTokens, completionTokens, totalTokens,
                 durationMs);
     }
