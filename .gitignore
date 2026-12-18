@@ -5,12 +5,13 @@ bin/
 
 # Файлы IntelliJ IDEA: настройки проекта (кодировки, VCS) — коммитим;
 # личное состояние (workspace.xml, shelf, dataSources) — нет; персональные паттерны
-# дублирует .idea/.gitignore, а codeStyles/inspectionProfiles добавляются negate-строками
+# дублирует .idea/.gitignore, а codeStyles/inspectionProfiles добавляются negate-строками.
+# misc.xml не игнорируется: ProjectRootManager (JDK) — настройка проекта, но IDEA
+# дописывает туда служебные компоненты (ProjectType и др.) — файл не для репозитория.
 .idea/*
 !.idea/.gitignore
 !.idea/encodings.xml
 !.idea/jarRepositories.xml
-!.idea/misc.xml
 !.idea/vcs.xml
 !.idea/codeStyles/
 !.idea/inspectionProfiles/

@@ -41,8 +41,10 @@
   `TicketSpecificationTest`, `NPlus1GuardTest`) — `@DataJpaTest` на H2 с
   `ddl-auto=create-drop` в аннотации; IT-слайсы (`EmailLogRepositoryIT`,
   `UnsubscribedEmailRepositoryIT`, `NotificationRepositoryIT`,
-  `JwtRefreshTokenRepositoryIT`, `EmailSendingIT`) — `@DataJpaTest` +
+  `KnowledgeBaseRepositoryIT`, `EmailSendingIT`) — `@DataJpaTest` +
   `@AutoConfigureTestDatabase(replace = NONE)` на PostgreSQL из контейнера.
+  `KnowledgeBaseRepositoryIT` дополнительно активирует профиль `test`: схема
+  приходит из Liquibase, а не из `ddl-auto` слайса.
 
 ## Базовый класс интеграционных тестов
 

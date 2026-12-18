@@ -44,7 +44,7 @@ REST API системы управления заявками. Предоста�
 
 ```
 Подготовка → .env (make env) → секреты в Vault (make dev-run)
-  ├─ Инфраструктура: make dev-run (Vault, postgres, minio, smtp4dev, Keycloak, Mimir/Tempo/OTel)
+  ├─ Инфраструктура: make dev-run (Vault, postgres, minio, smtp4dev, Keycloak, Axelix, Mimir/Tempo/OTel)
   ├─ Приложение на хосте: make run-local (токены выпускает Keycloak) / IDEA
   ├─ Тесты: make verify (хост) / make e2e-all (поднятый стек)
   └─ Нагрузка: make load-full (k6)
@@ -94,9 +94,10 @@ extension-поля, которые RFC 7807 разрешает добавлят�
 Токены выпускает Keycloak; приложение — OAuth2 Resource Server и проверяет
 подпись по JWK. Клиент передаёт `Authorization: Bearer <access_token>`, cookie
 и refresh-потока в приложении нет. Учётная запись и роль читаются из БД по
-claim `email`, realm-роли Keycloak синхронизируются в `UserRole`, поэтому
-блокировка пользователя и понижение роли действуют сразу, не дожидаясь
-истечения токена.
+claim `email`, поэтому блокировка пользователя действует сразу, не дожидаясь
+истечения токена. Realm-роли Keycloak только повышают `UserRole` в БД
+(`keycloak.sync-roles`): роль, назначенная вручную, из Keycloak не снимается,
+понижение делается в БД.
 
 Подробнее: [`docs/authentication.md`](docs/authentication.md)
 
@@ -105,8 +106,8 @@ claim `email`, realm-роли Keycloak синхронизируются в `User
 Упор сделан на JWT: личность и роль берутся из токена Keycloak на каждом
 запросе, а проверка прав выполняется на сервере в момент обработки —
 аннотациями `@PreAuthorize` над сервисами валидации доступа. Роль всегда
-читается из БД, поэтому блокировка пользователя или её понижение вступают в
-силу сразу, не дожидаясь истечения токена.
+читается из БД, поэтому блокировка пользователя вступает в силу сразу, не
+дожидаясь истечения токена.
 
 Порталы имеют три уровня доступа: владелец, доверенный пользователь,
 публичный. Заявки — две политики: `ALL_USERS` (все, кому доступен портал) и
@@ -175,6 +176,9 @@ long polling. Оба используют общий курсор `afterId` и �
 `traceId`/`spanId` — логи остаются в stdout процесса. Стек наблюдаемости поднимается отдельно от
 приложения, приложение от него не зависит. Алерты обеспечены runbooks.
 
+Axelix — dev-инструмент поверх actuator, не источник сигналов: Master
+(`http://localhost:2935`) опрашивает `/actuator/axelix-*` управляющего порта.
+
 ### Управляющий порт
 
 Приложение слушает управляющий порт 8081 (`MANAGEMENT_PORT`) — отдельно от
@@ -183,8 +187,9 @@ long polling. Оба используют общий курсор `afterId` и �
 | Эндпоинт | Доступ | Зачем |
 |---|---|---|
 | `/actuator/health` | `permitAll` (без аутентификации) | liveness/readiness-проверки Docker-оркестратора |
-| `/actuator/info` | `permitAll` | версия сборки (`org.opencontainers.image.revision`) |
+| `/actuator/info` | `permitAll` | в `exposure.include`; `build-info` в сборке не генерируется — версия сборки живёт в LABEL образа (`org.opencontainers.image.revision`) |
 | `/actuator/prometheus` | HTTP Basic `METRICS_USER`/`METRICS_PASSWORD` | скрейп метрик Alloy |
+| `/actuator/axelix-*` | токен Master (проверяет стартер Axelix) | dev-мониторинг: bean-граф, конфигурация, SBOM, дампы |
 | всё остальное (`env`, `heapdump`, `threaddump`, `configprops`) | `denyAll` | закрыто даже при попадании в `exposure.include` |
 
 Подробнее: [`docs/observability/overview.md`](docs/observability/overview.md)
@@ -195,7 +200,9 @@ long polling. Оба используют общий курсор `afterId` и �
 [`docs/api.md`](docs/api.md). Машинная спека собирается из контроллеров:
 `GET /v3/api-docs`, интерфейс — Swagger UI (`/swagger-ui.html`).
 
-Swagger UI работает в dev-контуре (`springdoc.*.enabled` по умолчанию включены).
+Swagger UI работает в dev-контуре: включён стартером
+`springdoc-openapi-starter-webmvc-ui`, ключей `springdoc.*` в `application*.properties`
+нет — действуют дефолты.
 
 ### Спецификация контракта (OpenAPI)
 
@@ -216,10 +223,11 @@ Swagger UI работает в dev-контуре (`springdoc.*.enabled` по у
    документируют реальные статусы (`@ApiResponse(201)`, `204`, `206`, `416`),
    которые возвращаются напрямую, а не дефолтный `200`.
 
-3. **Доступность документации.** `springdoc.api-docs` и `swagger-ui` включены —
-   пути `/swagger-ui/**` и `/v3/api-docs` находятся в white-list обеих
-   security-цепочек (`permitAll`) и сами по себе защиты не дают: документация
-   открыта без аутентификации. Отключение springdoc — осознанная правка
+3. **Доступность документации.** Пути `/v3/api-docs`, `/v3/api-docs/**`,
+   `/v3/api-docs.yaml`, `/swagger-ui.html` и `/swagger-ui/**` входят в white-list
+   основной security-цепочки (`KeycloakWhiteUrlConfig`, `permitAll`), а
+   `ManagementSecurityConfiguration` матчит только actuator — документация открыта
+   без аутентификации. Отключение springdoc — осознанная правка
    `application.properties` с ревью, а не подмена env.
 
 Автоматическая проверка контракта — тест
@@ -263,9 +271,10 @@ E2E-цели не поднимают и не пересобирают конте
 | `management.opentelemetry.enabled=false`, `management.server.port=0`, health `minio`/`mail` выключены | Экспорт трейсов не нужен, индикаторы без реальных сервисов валили бы `/actuator/health` в 503 |
 
 Профиль включается в `@SpringBootTest` IT явно —
-`properties = "spring.profiles.active=test"`. `@DataJpaTest` его не читает: там
-Liquibase выключён в тестовом `application.properties`, а схему создаёт
-`ddl-auto` самого теста.
+`properties = "spring.profiles.active=test"`; его читают и `@DataJpaTest`-слайсы на
+Testcontainers PostgreSQL (`KnowledgeBaseRepositoryIT`). Unit-слайсы `@DataJpaTest`
+на H2 профиль не читают: там Liquibase выключён в тестовом `application.properties`,
+а схему создаёт `ddl-auto` самого теста.
 
 Подробнее: [`docs/testing.md`](docs/testing.md)
 
