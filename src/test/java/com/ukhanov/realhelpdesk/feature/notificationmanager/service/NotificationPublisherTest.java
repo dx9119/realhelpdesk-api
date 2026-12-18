@@ -18,6 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.ukhanov.realhelpdesk.core.mail.model.NotificationEvent;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
+import com.ukhanov.realhelpdesk.domain.ai.model.UserAiNotificationPreferencesModel;
+import com.ukhanov.realhelpdesk.domain.ai.repository.UserAiNotificationPreferencesRepository;
 import com.ukhanov.realhelpdesk.domain.notification.model.NotificationModel;
 import com.ukhanov.realhelpdesk.domain.notification.model.UserNotificationPreferencesModel;
 import com.ukhanov.realhelpdesk.domain.notification.repository.NotificationRepository;
@@ -29,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,13 +51,17 @@ class NotificationPublisherTest {
     private UserNotificationPreferencesRepository preferencesRepository;
 
     @Mock
+    private UserAiNotificationPreferencesRepository aiPreferencesRepository;
+
+    @Mock
     private NotificationWaitRegistry waitRegistry;
 
     private NotificationPublisher publisher;
 
     @BeforeEach
     void setUp() {
-        publisher = new NotificationPublisher(notificationRepository, preferencesRepository, waitRegistry);
+        publisher = new NotificationPublisher(notificationRepository, preferencesRepository, aiPreferencesRepository,
+                waitRegistry);
     }
 
     @AfterEach
@@ -210,6 +217,64 @@ class NotificationPublisherTest {
         // then
         verify(notificationRepository, never()).save(any(NotificationModel.class));
         verify(preferencesRepository, never()).findByUserIdIn(anySet());
+    }
+
+    @Test
+    @DisplayName("ИИ-событие: персональная настройка портала отключает in-app только этому пользователю")
+    void publishToUsers_aiEventDisabledInPersonalPrefs_skipsOnlyThatUser() {
+
+        // given
+        Long portalId = 9L;
+        UserAiNotificationPreferencesModel preferences = new UserAiNotificationPreferencesModel();
+        preferences.setUserId(SHOULD_NOT);
+        preferences.setPortalId(portalId);
+        preferences.setEvent(NotificationEvent.AI_ERROR);
+        preferences.setInAppEnabled(false);
+        preferences.setEmailEnabled(true);
+        when(aiPreferencesRepository.findByPortalIdAndEventAndIsDeletedFalse(portalId, NotificationEvent.AI_ERROR))
+                .thenReturn(List.of(preferences));
+
+        // when
+        publisher.publishToUsers(new PublishNotificationCommand(Set.of(SHOULD_NOT, ANYTHING_OK),
+                NotificationEvent.AI_ERROR, null, TICKET_ID, portalId, "Ошибка ИИ"));
+
+        // then
+        ArgumentCaptor<NotificationModel> captor = ArgumentCaptor.forClass(NotificationModel.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getRecipientId()).isEqualTo(ANYTHING_OK);
+        assertThat(captor.getValue().getEvent()).isEqualTo(NotificationEvent.AI_ERROR);
+        assertThat(captor.getValue().getPortalId()).isEqualTo(portalId);
+        verify(preferencesRepository, never()).findByUserIdIn(anySet());
+    }
+
+    @Test
+    @DisplayName("ИИ-событие: персональных настроек нет → получают все адресаты")
+    void publishToUsers_aiEventNoPrefs_publishesToAll() {
+
+        // given
+        Long portalId = 9L;
+        when(aiPreferencesRepository.findByPortalIdAndEventAndIsDeletedFalse(portalId,
+                NotificationEvent.AI_ANALYSIS_READY))
+                .thenReturn(List.of());
+
+        // when
+        publisher.publishToUsers(new PublishNotificationCommand(Set.of(SHARED_ID, ANYTHING_OK),
+                NotificationEvent.AI_ANALYSIS_READY, null, TICKET_ID, portalId, "Анализ готов"));
+
+        // then
+        verify(notificationRepository, times(2)).save(any(NotificationModel.class));
+        verify(waitRegistry).wake(SHARED_ID);
+        verify(waitRegistry).wake(ANYTHING_OK);
+    }
+
+    @Test
+    @DisplayName("Каталог общих in-app событий не содержит ИИ-событий")
+    void supportedEvents_aiEvents_absentFromCommonCatalog() {
+
+        // given
+        // when / then
+        assertThat(NotificationPublisher.SUPPORTED_EVENTS).doesNotContain(NotificationEvent.AI_ERROR,
+                NotificationEvent.AI_ANALYSIS_READY, NotificationEvent.AI_KEY_CLEARED);
     }
 
     private static final Long SHOULD_NOT = 10L;

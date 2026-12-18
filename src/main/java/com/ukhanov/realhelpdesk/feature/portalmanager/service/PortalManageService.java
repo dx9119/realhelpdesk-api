@@ -27,6 +27,7 @@ import com.ukhanov.realhelpdesk.core.security.limiter.exception.LimitException;
 import com.ukhanov.realhelpdesk.core.security.limiter.service.LimitService;
 import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
+import com.ukhanov.realhelpdesk.domain.ai.service.AiAssistantDomainService;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryEvent;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryRecordCommand;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
@@ -69,6 +70,7 @@ public class PortalManageService {
     private final NotificationPublisher notificationPublisher;
     private final PortalHistoryService portalHistoryService;
     private final PortalMapper portalMapper;
+    private final AiAssistantDomainService aiAssistantDomainService;
 
     public CreatePortalResponse createPortal(CreatePortalRequest request)
             throws PortalException, LimitException, UserManageException, MessagingException,
@@ -92,6 +94,9 @@ public class PortalManageService {
 
         // Тут портал получил ID
         PortalModel savePortal = portalDomainService.savePortal(portal);
+
+        // Ассистент появляется вместе с порталом выключенным и без настроек — владелец заполняет их позже
+        aiAssistantDomainService.createDefaultForPortal(savePortal.getId());
 
         logger.info("Портал создан для пользователя {} с именем '{}'", userModel.getId(), portal.getName());
 

@@ -52,6 +52,8 @@
         <!-- Axelix: локальный trial — Master на хосте, self-registration через localhost.
              Версия стартера, плагина и образа Master держится одной (см. AxelixVersionConsistencyTest) -->
         <axelix.version>1.4.0</axelix.version>
+        <!-- Spring AI 2.0: совместим с Spring Boot 4.1.x (см. docs/dependency-versions.md) -->
+        <spring-ai.version>2.0.0</spring-ai.version>
 
         <!-- Пустое свойство для поздней подстановки @{argLine} (совместимость JaCoCo + Mockito agent) -->
         <argLine/>
@@ -64,6 +66,15 @@
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
                 <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- BOM Spring AI: версии клиента ChatClient и OpenAI-совместимого провайдера
+                 выровнены между собой и с Boot 4.1.x -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -216,6 +227,17 @@
             <scope>runtime</scope>
             <optional>true</optional>
         </dependency>
+        <!-- Spring AI: без стартера-автоконфигурации — модель настраивается на каждый портал
+             отдельно (AiChatClientFactory), единственный бин из авто-конфига не подходит -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.hibernate.validator</groupId>
             <artifactId>hibernate-validator</artifactId>

@@ -25,6 +25,16 @@ path "secret/data/realhelpdesk/axelix" {
   capabilities = ["read"]
 }
 
+# ИИ-ассистент портала: ключ провайдера пишет и удаляет само приложение
+# (при передаче владения и удалении портала), поэтому нужны create/update и удаление метаданных.
+path "secret/data/realhelpdesk/portals/*" {
+  capabilities = ["read", "create", "update"]
+}
+
+path "secret/metadata/realhelpdesk/portals/*" {
+  capabilities = ["read", "delete", "list"]
+}
+
 path "secret/metadata/realhelpdesk" {
   capabilities = ["read", "list"]
 }

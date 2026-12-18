@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -87,6 +88,8 @@ class ManualObservationTest {
     private TicketRepository ticketRepository;
     @Mock
     private NotificationPublisher notificationPublisher;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @BeforeEach
     void setUp() {
@@ -103,7 +106,7 @@ class ManualObservationTest {
                 portalDomainService,
                 paginationAdapter, emailDeliveryService, ticketAccessValidationService, ticketRepository,
                 notificationPublisher, Mappers.getMapper(TicketMapper.class), observationRegistry,
-                new BusinessMetrics(new SimpleMeterRegistry()));
+                new BusinessMetrics(new SimpleMeterRegistry()), eventPublisher);
 
         UserModel currentUser = new UserModel();
         currentUser.setId(USER_ID);

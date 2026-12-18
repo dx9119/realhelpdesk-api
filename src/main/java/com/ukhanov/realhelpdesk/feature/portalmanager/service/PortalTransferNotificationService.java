@@ -146,6 +146,18 @@ public class PortalTransferNotificationService {
                         NotificationEvent.PORTAL_TRANSFER_EXPIRED, initiator.getId()));
     }
 
+    /** Новый владелец получает оповещение об очистке API-ключа ИИ-ассистента: ключ нужно указать заново. */
+    public void notifyAiKeyCleared(PortalModel portal, UserModel newOwner) {
+        String title = "API-ключ ИИ-ассистента портала «" + portal.getName() + "» очищен при передаче владения";
+
+        notificationPublisher.publishToUsers(new PublishNotificationCommand(Set.of(newOwner.getId()),
+                NotificationEvent.AI_KEY_CLEARED, null, null, portal.getId(), title));
+
+        quietly("очистка API-ключа ИИ-ассистента портала " + portal.getId(),
+                () -> emailDeliveryService.sendUserNotification(newOwner.getEmail(), EmailTemplateId.AI_KEY_CLEARED,
+                        Map.of("portalId", portal.getId()), NotificationEvent.AI_KEY_CLEARED, newOwner.getId()));
+    }
+
     private Set<Long> portalUserIds(PortalModel portal) {
         Set<Long> users = new HashSet<>();
         if (portal.getOwner() != null) {

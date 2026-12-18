@@ -1,5 +1,6 @@
 package com.ukhanov.realhelpdesk.domain.ticket.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -40,6 +41,10 @@ public interface TicketRepository extends JpaRepository<TicketModel, Long>, JpaS
 
     @EntityGraph(attributePaths = {"assignedUser", "author", "portal"})
     Optional<TicketModel> findByIdAndTicketLiveStatus(Long id, TicketLiveStatus ticketLiveStatus);
+
+    @EntityGraph(attributePaths = {"assignedUser", "author", "portal"})
+    List<TicketModel> findByPortalIdAndTicketLiveStatusAndCreatedAtBetween(Long portalId,
+            TicketLiveStatus ticketLiveStatus, Instant from, Instant to);
 
     // Переопределение JpaSpecificationExecutor.findAll: страница тикетов по
     // фильтрам сразу с assignedUser/author/portal, без N+1 в ответе по каждой строке

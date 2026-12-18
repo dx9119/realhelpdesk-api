@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -14,6 +16,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Version;
 
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
+import com.ukhanov.realhelpdesk.domain.ai.model.AiAssistantModel;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketModel;
 
 import lombok.Getter;
@@ -32,9 +35,18 @@ public class MessageModel {
     @JoinColumn(name = "ticket_id", nullable = false)
     private TicketModel ticket;
 
+    // null у сообщения ИИ-ассистента: автор-пользователь тогда не задан, sender_type = AI
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "author_id", nullable = false)
+    @JoinColumn(name = "author_id")
     private UserModel author;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sender_type", nullable = false, length = 16)
+    private MessageSenderType senderType = MessageSenderType.USER;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ai_assistant_id")
+    private AiAssistantModel aiAssistant;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String messageText; // Текст сообщения

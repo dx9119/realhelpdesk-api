@@ -1,0 +1,47 @@
+-- Новые события ИИ-ассистента в CHECK-ограничениях каталогов событий.
+-- Отдельный changeset: enum-значения в CHECK пересоздаются отдельно от DDL таблиц
+-- (правило из db.changelog-master.xml). Ограничения перечисляют полный набор
+-- значений NotificationEvent, а не только добавленные.
+
+ALTER TABLE notifications
+    DROP CONSTRAINT notifications_event_check;
+
+ALTER TABLE notifications
+    ADD CONSTRAINT notifications_event_check CHECK (event IN ('NEW_TICKET', 'NEW_MESSAGE', 'NEW_SYSTEM_MESSAGE',
+        'NEW_TICKET_OR_MESSAGE', 'NEW_PORTAL', 'CHANGE_TICKET', 'RECOVERY_PASSWORD', 'TICKET_DELETED', 'PORTAL_DELETED',
+        'PORTAL_TRANSFER_REQUESTED', 'PORTAL_TRANSFER_ACCEPTED', 'PORTAL_TRANSFER_REJECTED', 'PORTAL_TRANSFER_CANCELLED',
+        'PORTAL_TRANSFER_EXPIRED', 'AI_ANALYSIS_READY', 'AI_REPLY_SUGGESTED', 'AI_CONDITION_TRIGGERED',
+        'AI_AUTO_REPLY_SENT', 'AI_ERROR', 'AI_LIMIT_REACHED', 'AI_KEY_CLEARED', 'NONE'));
+
+ALTER TABLE user_notification_preferences_events
+    DROP CONSTRAINT user_notification_preferences_events_event_check;
+
+ALTER TABLE user_notification_preferences_events
+    ADD CONSTRAINT user_notification_preferences_events_event_check CHECK (event IN ('NEW_TICKET', 'NEW_MESSAGE',
+        'NEW_SYSTEM_MESSAGE', 'NEW_TICKET_OR_MESSAGE', 'NEW_PORTAL', 'CHANGE_TICKET', 'RECOVERY_PASSWORD',
+        'TICKET_DELETED', 'PORTAL_DELETED', 'PORTAL_TRANSFER_REQUESTED', 'PORTAL_TRANSFER_ACCEPTED',
+        'PORTAL_TRANSFER_REJECTED', 'PORTAL_TRANSFER_CANCELLED', 'PORTAL_TRANSFER_EXPIRED', 'AI_ANALYSIS_READY',
+        'AI_REPLY_SUGGESTED', 'AI_CONDITION_TRIGGERED', 'AI_AUTO_REPLY_SENT', 'AI_ERROR', 'AI_LIMIT_REACHED',
+        'AI_KEY_CLEARED', 'NONE'));
+
+ALTER TABLE email_log
+    DROP CONSTRAINT email_log_notification_event_check;
+
+ALTER TABLE email_log
+    ADD CONSTRAINT email_log_notification_event_check CHECK (notification_event IN ('NEW_TICKET', 'NEW_MESSAGE',
+        'NEW_SYSTEM_MESSAGE', 'NEW_TICKET_OR_MESSAGE', 'NEW_PORTAL', 'CHANGE_TICKET', 'RECOVERY_PASSWORD',
+        'TICKET_DELETED', 'PORTAL_DELETED', 'PORTAL_TRANSFER_REQUESTED', 'PORTAL_TRANSFER_ACCEPTED',
+        'PORTAL_TRANSFER_REJECTED', 'PORTAL_TRANSFER_CANCELLED', 'PORTAL_TRANSFER_EXPIRED', 'AI_ANALYSIS_READY',
+        'AI_REPLY_SUGGESTED', 'AI_CONDITION_TRIGGERED', 'AI_AUTO_REPLY_SENT', 'AI_ERROR', 'AI_LIMIT_REACHED',
+        'AI_KEY_CLEARED', 'NONE'));
+
+ALTER TABLE unsubscribed_emails
+    DROP CONSTRAINT unsubscribed_emails_mute_event_check;
+
+ALTER TABLE unsubscribed_emails
+    ADD CONSTRAINT unsubscribed_emails_mute_event_check CHECK (mute_event IN ('NEW_TICKET', 'NEW_MESSAGE',
+        'NEW_SYSTEM_MESSAGE', 'NEW_TICKET_OR_MESSAGE', 'NEW_PORTAL', 'CHANGE_TICKET', 'RECOVERY_PASSWORD',
+        'TICKET_DELETED', 'PORTAL_DELETED', 'PORTAL_TRANSFER_REQUESTED', 'PORTAL_TRANSFER_ACCEPTED',
+        'PORTAL_TRANSFER_REJECTED', 'PORTAL_TRANSFER_CANCELLED', 'PORTAL_TRANSFER_EXPIRED', 'AI_ANALYSIS_READY',
+        'AI_REPLY_SUGGESTED', 'AI_CONDITION_TRIGGERED', 'AI_AUTO_REPLY_SENT', 'AI_ERROR', 'AI_LIMIT_REACHED',
+        'AI_KEY_CLEARED', 'NONE'));

@@ -19,6 +19,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.ukhanov.realhelpdesk.core.exception.SafeSideEffectExecutor;
 import com.ukhanov.realhelpdesk.core.mail.model.NotificationEvent;
+import com.ukhanov.realhelpdesk.domain.ai.model.AiNotificationEvents;
+import com.ukhanov.realhelpdesk.domain.ai.model.UserAiNotificationPreferencesModel;
+import com.ukhanov.realhelpdesk.domain.ai.repository.UserAiNotificationPreferencesRepository;
 import com.ukhanov.realhelpdesk.domain.notification.model.NotificationModel;
 import com.ukhanov.realhelpdesk.domain.notification.model.UserNotificationPreferencesModel;
 import com.ukhanov.realhelpdesk.domain.notification.repository.NotificationRepository;
@@ -59,6 +62,7 @@ public class NotificationPublisher {
 
     private final NotificationRepository notificationRepository;
     private final UserNotificationPreferencesRepository preferencesRepository;
+    private final UserAiNotificationPreferencesRepository aiPreferencesRepository;
     private final NotificationWaitRegistry waitRegistry;
     /** Получатели как у email: владелец портала + allowedUserIds, без автора действия (actorId). */
     @Transactional
@@ -92,7 +96,9 @@ public class NotificationPublisher {
     }
 
     private void publishSafely(PublishNotificationCommand command) {
-        if (!SUPPORTED_EVENTS.contains(command.event())) {
+        boolean knownEvent = SUPPORTED_EVENTS.contains(command.event())
+                || AiNotificationEvents.ALL.contains(command.event());
+        if (!knownEvent) {
             logger.debug("Событие {} не входит в каталог in-app оповещений, публикация пропущена", command.event());
             return;
         }
@@ -102,9 +108,9 @@ public class NotificationPublisher {
             return;
         }
 
-        Map<Long, Set<NotificationEvent>> disabledByUser = disabledEvents(targets);
+        Set<Long> disabledUsers = disabledUsers(command, targets);
         String snapshotTitle = truncate(command.title());
-        List<Long> woken = persistNotifications(command, targets, disabledByUser, snapshotTitle);
+        List<Long> woken = persistNotifications(command, targets, disabledUsers, snapshotTitle);
         if (!woken.isEmpty()) {
             wakeAfterCommit(woken);
         }
@@ -119,11 +125,10 @@ public class NotificationPublisher {
     }
 
     private List<Long> persistNotifications(PublishNotificationCommand command, Set<Long> targets,
-            Map<Long, Set<NotificationEvent>> disabledByUser, String snapshotTitle) {
+            Set<Long> disabledUsers, String snapshotTitle) {
         List<Long> woken = new ArrayList<>();
         for (Long userId : targets) {
-            Set<NotificationEvent> disabled = disabledByUser.get(userId);
-            if (disabled != null && disabled.contains(command.event())) {
+            if (disabledUsers.contains(userId)) {
                 continue;
             }
             notificationRepository.save(new NotificationModel(userId, command.event(), command.ticketId(),
@@ -131,6 +136,42 @@ public class NotificationPublisher {
             woken.add(userId);
         }
         return woken;
+    }
+
+    /**
+     * Пользователи, отключившие событие: общие события читают общие настройки, ИИ-события — персональные настройки
+     * ИИ-оповещений портала (отдельная таблица). Отсутствие строки настроек — событие включено.
+     */
+    private Set<Long> disabledUsers(PublishNotificationCommand command, Set<Long> targets) {
+        if (AiNotificationEvents.ALL.contains(command.event())) {
+            return aiDisabledUsers(command);
+        }
+        return commonDisabledUsers(command, targets);
+    }
+
+    private Set<Long> aiDisabledUsers(PublishNotificationCommand command) {
+        Set<Long> disabled = new HashSet<>();
+        if (command.portalId() == null) {
+            return disabled;
+        }
+        for (UserAiNotificationPreferencesModel preferences : aiPreferencesRepository
+                .findByPortalIdAndEventAndIsDeletedFalse(command.portalId(), command.event())) {
+            if (!preferences.isInAppEnabled()) {
+                disabled.add(preferences.getUserId());
+            }
+        }
+        return disabled;
+    }
+
+    private Set<Long> commonDisabledUsers(PublishNotificationCommand command, Set<Long> targets) {
+        Set<Long> disabledUsers = new HashSet<>();
+        Map<Long, Set<NotificationEvent>> disabledByUser = disabledEvents(targets);
+        for (Map.Entry<Long, Set<NotificationEvent>> entry : disabledByUser.entrySet()) {
+            if (entry.getValue().contains(command.event())) {
+                disabledUsers.add(entry.getKey());
+            }
+        }
+        return disabledUsers;
     }
 
     /** События, отключённые пользователем; отсутствие настроек — ничего не отключено (все события включены). */

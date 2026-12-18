@@ -22,6 +22,7 @@ import com.ukhanov.realhelpdesk.core.mail.service.EmailDeliveryService;
 import com.ukhanov.realhelpdesk.core.security.accesscontrol.service.AccessValidationService;
 import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
+import com.ukhanov.realhelpdesk.domain.ai.service.AiAssistantLifecycleService;
 import com.ukhanov.realhelpdesk.domain.knowledgedb.service.KnowledgeBaseDomainService;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
 import com.ukhanov.realhelpdesk.domain.portal.service.PortalDomainService;
@@ -56,6 +57,9 @@ class PortalDeletionServiceTest {
     private KnowledgeBaseDomainService knowledgeBaseDomainService;
 
     @Mock
+    private AiAssistantLifecycleService aiAssistantLifecycleService;
+
+    @Mock
     private AccessValidationService accessValidationService;
 
     @Mock
@@ -81,8 +85,8 @@ class PortalDeletionServiceTest {
     @BeforeEach
     void setUp() {
         service = new PortalDeletionService(currentUserProvider, portalDomainService, knowledgeBaseDomainService,
-                accessValidationService, portalHistoryService, emailDeliveryService, notificationPublisher,
-                transactionTemplate);
+                aiAssistantLifecycleService, accessValidationService, portalHistoryService, emailDeliveryService,
+                notificationPublisher, transactionTemplate);
 
         UserModel user = new UserModel();
         user.setId(USER_ID);
@@ -136,6 +140,7 @@ class PortalDeletionServiceTest {
 
         // then
         verify(knowledgeBaseDomainService).softDeleteArticlesByPortalId(eq(PORTAL_ID), any());
+        verify(aiAssistantLifecycleService).softDeleteForPortal(eq(PORTAL_ID), any());
     }
 
     @Test

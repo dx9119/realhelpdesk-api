@@ -59,6 +59,30 @@ In-app оповещения доходят по двум каналам, у об
 и интервалы повторов настраиваются через API оповещений (эндпоинты и поля — в
 [`api.md`](api.md)).
 
+## ИИ-оповещения
+
+События ИИ-ассистента входят в общий поток in-app оповещений (SSE, long
+polling, пробуждение после коммита), но имеют отдельный каталог
+(`AiNotificationEvents.ALL`): `AI_ANALYSIS_READY`, `AI_REPLY_SUGGESTED`,
+`AI_CONDITION_TRIGGERED`, `AI_AUTO_REPLY_SENT`, `AI_ERROR`,
+`AI_LIMIT_REACHED`, `AI_KEY_CLEARED`. Общий каталог
+`NotificationPublisher.SUPPORTED_EVENTS` они не расширяют.
+
+Получатели — владелец портала и доверенные пользователи (`allowedUserIds`);
+автор действия оповещение о своём действии не получает. Каналы и учёт
+настроек:
+
+| Что | Как |
+|---|---|
+| Персональные настройки | Таблица `user_ai_notification_preferences` (unique `user_id`, `portal_id`, `event_type`), поля `in_app_enabled`, `email_enabled`; отсутствие строки — событие включено в обоих каналах. Эндпоинты `/ai-assistant/notification-preferences` |
+| Правила портала | Таблица `ai_notification_rules`: имя, промт условия, флаг активности. Эндпоинты `/ai-assistant/notification-rules` |
+| Условные оповещения | `AiConditionNotificationService` проверяет активные правила после событий заявок и сообщений (`AiAssistantEventListener`, `AFTER_COMMIT` + `@Async`); модель отвечает `TRIGGERED`/`NOT_TRIGGERED`, при `TRIGGERED` публикуется `AI_CONDITION_TRIGGERED` и запись в журнал работы (`NOTIFICATION`) |
+| Email | Шаблон `ai-key-cleared` — уведомление новому владельцу портала при очистке API-ключа (при передаче владения, вне персональных настроек). Флаг `email_enabled` хранится в персональных настройках для каждого события |
+
+Метрика `ai.notifications.triggered` считает публикации ИИ-оповещений. Провал
+оповещения не роняет основную операцию: ошибка логируется через
+`SafeSideEffectExecutor`.
+
 ## Как добавить новое письмо
 
 Шаблоны лежат в `src/main/resources/templates/mail/` — не в `static/`: содержимое

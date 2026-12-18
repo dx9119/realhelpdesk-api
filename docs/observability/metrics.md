@@ -17,6 +17,16 @@
 | `mail.sent` | Counter | `type` (enum `NotificationEvent`), `result` (`success`/`failure`) | Фактические попытки отправки письма |
 | `email.template.sent` | Counter | `type` (enum `EmailTemplateId`), `result` (`success`/`failure`) | Отправленные письма по типу шаблона и результату |
 | `auth.attempts` | Counter | `type`, `result` | Попытки аутентификации (`AuthMetrics`) |
+| `ai.requests` | Counter | `operation`, `status` (`SUCCESS`/`FAILED`/`CANCELLED`/`LIMIT_EXCEEDED`) | Итог вызова ИИ-модели (`AiMetrics`) |
+| `ai.latency` | Timer | `operation` | Длительность вызова ИИ-модели |
+| `ai.tokens` | DistributionSummary | `operation`, `type` (`prompt`/`completion`) | Токены ИИ-модели |
+| `ai.errors` | Counter | `operation`, `reason` (`timeout`/`provider`/`config`/`validation`) | Ошибки ИИ-ассистента |
+| `ai.limit.exceeded` | Counter | `operation` | Срабатывания лимитов агента |
+| `ai.notifications.triggered` | Counter | `event` (enum `NotificationEvent`) | Опубликованные ИИ-оповещения |
+
+Вызовы модели также создают OTel-спан `ai.provider.call` с low-тегом `operation` и
+high-cardinality тегами `portal.id`/`ticket.id`; в теги метрик `portalId`/`ticketId`
+не попадают.
 
 Экспортируемые имена в Prometheus: `tickets_total` (Micrometer-имя `tickets.created`: конвенция
 PrometheusNaming срезает суффикс `.created` — OpenMetrics резервирует `_created` вспомогательной
@@ -105,7 +115,7 @@ PrometheusNaming срезает суффикс `.created` — OpenMetrics рез
 # после логина и создания заявки/сообщения/вложения и отправки письма
 # (креды скрейпа — METRICS_USER/METRICS_PASSWORD из infrastructure/.env.runtime)
 curl -s -u "$METRICS_USER:$METRICS_PASSWORD" localhost:8081/actuator/prometheus \
-  | grep -E 'tickets_total|tickets_status_transitions|tickets_open|tickets_time_to|attachments_|mail_sent|email_template_sent'
+  | grep -E 'tickets_total|tickets_status_transitions|tickets_open|tickets_time_to|attachments_|mail_sent|email_template_sent|ai_'
 ```
 
 Ожидаемо: `tickets_total{priority="MEDIUM",…}` растёт при создании заявки, `tickets_time_to_first_response_seconds_count` появляется на

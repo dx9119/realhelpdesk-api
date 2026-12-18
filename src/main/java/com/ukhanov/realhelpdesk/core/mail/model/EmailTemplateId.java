@@ -51,7 +51,9 @@ public enum EmailTemplateId {
     PORTAL_TRANSFER_EXPIRED("mail/portal-transfer-expired", "Истёк срок передачи портала #{portalId}",
             Set.of("portalId")),
     NOTIFICATION_REPEAT("mail/notification-repeat", "[Напоминание] {title}",
-            Set.of("title", "ticketId", "portalId"));
+            Set.of("title", "ticketId", "portalId")),
+    AI_KEY_CLEARED("mail/ai-key-cleared", "API-ключ ИИ-ассистента портала #{portalId} очищен",
+            Set.of("portalId"));
 
     /** Шаблоны, требующие plain-части для e2e-скриптов, читающих код из PlainText smtp4dev. */
     private static final Set<EmailTemplateId> PLAIN_REQUIRED = Set.of(

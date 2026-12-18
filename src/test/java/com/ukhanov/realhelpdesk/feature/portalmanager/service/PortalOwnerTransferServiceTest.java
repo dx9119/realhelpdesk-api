@@ -23,6 +23,7 @@ import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserStatus;
 import com.ukhanov.realhelpdesk.core.security.user.service.UserDomainService;
+import com.ukhanov.realhelpdesk.domain.ai.service.AiAssistantLifecycleService;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryEvent;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryRecordCommand;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
@@ -85,6 +86,9 @@ class PortalOwnerTransferServiceTest {
     @Mock
     private PortalTransferNotificationService notificationService;
 
+    @Mock
+    private AiAssistantLifecycleService aiAssistantLifecycleService;
+
     private PortalOwnerTransferService service;
 
     private UserModel owner;
@@ -96,7 +100,8 @@ class PortalOwnerTransferServiceTest {
         // Фабрика ответа — настоящая: проверка DTO входит в контракт сервиса, а не в заглушку
         service = new PortalOwnerTransferService(currentUserProvider, portalDomainService, transferRequestRepository,
                 portalHistoryService, userDomainService, limitService, notificationService,
-                new PortalTransferResponseFactory(portalDomainService, userDomainService));
+                new PortalTransferResponseFactory(portalDomainService, userDomainService),
+                aiAssistantLifecycleService);
 
         owner = user(OWNER_ID, OWNER_EMAIL);
         proposed = user(PROPOSED_ID, PROPOSED_EMAIL);
@@ -289,6 +294,43 @@ class PortalOwnerTransferServiceTest {
 
         verify(notificationService).notifyTransferAccepted(portal, pending, owner, proposed,
                 Set.of(OWNER_ID, MEMBER_ID));
+    }
+
+    @Test
+    @DisplayName("Подтверждение: API-ключ ИИ-ассистента очищен → новый владелец уведомлён")
+    void confirm_apiKeyCleared_notifiesNewOwner() throws Exception {
+
+        // given
+        asProposed();
+        PortalTransferRequestModel pending = pendingTransfer(Instant.now().plus(Duration.ofHours(1)));
+        when(transferRequestRepository.findByPortalIdAndStatus(PORTAL_ID, PortalTransferStatus.PENDING))
+                .thenReturn(Optional.of(pending));
+        when(aiAssistantLifecycleService.clearApiKeyOnOwnerTransfer(PORTAL_ID, PROPOSED_ID)).thenReturn(true);
+
+        // when
+        service.confirm(PORTAL_ID, confirmRequest());
+
+        // then
+        verify(aiAssistantLifecycleService).clearApiKeyOnOwnerTransfer(PORTAL_ID, PROPOSED_ID);
+        verify(notificationService).notifyAiKeyCleared(portal, proposed);
+    }
+
+    @Test
+    @DisplayName("Подтверждение: ключа не было → уведомление об очистке не отправляется")
+    void confirm_noApiKeyCleared_skipsNotification() throws Exception {
+
+        // given
+        asProposed();
+        PortalTransferRequestModel pending = pendingTransfer(Instant.now().plus(Duration.ofHours(1)));
+        when(transferRequestRepository.findByPortalIdAndStatus(PORTAL_ID, PortalTransferStatus.PENDING))
+                .thenReturn(Optional.of(pending));
+        when(aiAssistantLifecycleService.clearApiKeyOnOwnerTransfer(PORTAL_ID, PROPOSED_ID)).thenReturn(false);
+
+        // when
+        service.confirm(PORTAL_ID, confirmRequest());
+
+        // then
+        verify(notificationService, never()).notifyAiKeyCleared(portal, proposed);
     }
 
     @Test

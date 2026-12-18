@@ -44,6 +44,7 @@ compose и Keycloak-скрипты — policy `rhd-renderer`):
 | `secret/realhelpdesk/keycloak` | `KEYCLOAK_ADMIN_PASSWORD` | keycloak, `kc-sync-users.sh`, `scripts/load/run.sh` |
 | `secret/realhelpdesk/keycloak-db` | `KEYCLOAK_DB_PASSWORD` | keycloak-postgres |
 | `secret/realhelpdesk/keycloak-users` | `KC_DEV_USER_PASSWORD`, `KC_DEV_OPERATOR_PASSWORD` | `kc-sync-users.sh`, e2e (`scripts/e2e-credentials.sh`) |
+| `secret/realhelpdesk/portals/{portalId}/ai` | `apiKey` | приложение (запись, чтение, удаление; путь динамический, не сидируется) |
 
 Смена секрета у уже поднятого стека: `DB_PASSWORD` фиксируется при первой
 инициализации тома PostgreSQL, поэтому его правка в Vault рассогласует
@@ -232,6 +233,34 @@ SMTP (`localhost`, `127.0.0.1`, контейнер `smtp`) — штатная к
 сервера отдаёт health-группа `smtp` (`/actuator/health/mail`, рукопожатие без
 письма, кэш 5 с); она вне readiness — недоступная почта не останавливает
 приём заявок.
+
+## ИИ-ассистент
+
+Ключи провайдера хранятся в Vault KV v2 по пути
+`secret/data/realhelpdesk/portals/{portalId}/ai` (поле `apiKey`), политика
+`rhd-app` даёт приложению `read`/`create`/`update`/`delete` на
+`secret/data/realhelpdesk/portals/*` и `read`/`delete` на
+`secret/metadata/realhelpdesk/portals/*`. Путь динамический — через
+`spring.config.import` он не импортируется. В профиле `test` используется
+in-memory хранилище и fake-фабрика клиентов.
+
+| Переменная | Дефолт | Назначение |
+|---|---|---|
+| `AI_EXECUTOR_CORE_SIZE` / `AI_EXECUTOR_MAX_SIZE` / `AI_EXECUTOR_QUEUE_CAPACITY` | `2` / `4` / `100` | Пул потоков асинхронных LLM-вызовов и размер очереди |
+| `AI_HTTP_CONNECT_TIMEOUT_MS` / `AI_HTTP_READ_TIMEOUT_MS` | `5000` / `60000` | Таймауты HTTP-клиента провайдера, мс |
+| `AI_SECRETS_BACKEND` | `vault` | Хранилище ключей: `vault` или `memory` (тесты) |
+| `AI_SECRETS_PATH_PREFIX` | `realhelpdesk/portals` | Префикс пути KV v2 без mount |
+| `AI_CACHE_MAX_SIZE` / `AI_CACHE_TTL_MINUTES` | `100` / `30` | Кэш `ChatClient` по порталу (Caffeine) |
+| `AI_CHAT_FACTORY` | `openai` | Фабрика клиентов: `openai` или `fake` (тесты) |
+| `AI_PROMPT_MAX_LENGTH` | `20000` | Предел длины промта, символов |
+| `AI_DEFAULT_TEMPERATURE` / `AI_DEFAULT_MAX_TOKENS` / `AI_DEFAULT_TIMEOUT_SECONDS` | `0.2` / `1000` / `60` | Дефолты профиля провайдера нового ассистента |
+| `AI_DEFAULT_DAILY_REQUESTS` / `AI_DEFAULT_DAILY_TOKENS` / `AI_DEFAULT_MONTHLY_TOKENS` | `100` / `100000` / `2000000` | Дефолтные лимиты запросов и токенов |
+| `AI_DEFAULT_MAX_INPUT_CHARS` | `12000` | Предел входного текста, символов |
+| `AI_DEFAULT_CHAT_DAILY_REQUESTS` / `AI_DEFAULT_BATCH_DAILY_REQUESTS` | `50` / `10` | Дефолтные дневные лимиты чата и пакетного анализа |
+| `AI_DEFAULT_MAX_BATCH_SIZE` | `50` | Максимум заявок в пакетном анализе |
+| `AI_DEFAULT_MAX_ARTICLES` / `AI_DEFAULT_MAX_KNOWLEDGE_CHARS` | `5` / `8000` | Контекст базы знаний: статей и символов |
+| `AI_DEFAULT_MAX_ATTACHMENT_CHARS` / `AI_DEFAULT_MAX_ATTACHMENT_BYTES` | `4000` / `5242880` | Вложения: извлечённых символов и размер файла |
+| `AI_DEFAULT_MAX_VARIANTS` | `1` | Вариантов ответа на черновик |
 
 ## Axelix
 
