@@ -11,6 +11,7 @@ REST API системы управления заявками. Предоста�
 - Передача права владения порталом с подтверждением и полной историей состояний портала.
 - Оповещения: email и in-app (SSE-канал, long polling — фолбэк).
 - База знаний: статьи «вопрос/ответ» с категорией, привязкой к порталу или общие для всех, поиск по вопросу и ответу.
+- ИИ-ассистент портала: анализ заявок, черновики ответов, чат, условные оповещения через OpenAI-совместимый провайдер.
 - Ограничения: рейт-лимиты (включая квоту на отправку писем), капча.
 
 ## Технологии
@@ -29,6 +30,7 @@ REST API системы управления заявками. Предоста�
 | Maven (Maven Wrapper) | 3.9.11 (3.3.4) | Сборка, тесты, плагины; wrapper фиксирует версию Maven для разработчиков и CI |
 | Spring Boot | 4.1.1 | Каркас приложения, авто-конфигурация, management-контур |
 | Spring Framework | 7.0.9 | DI-контейнер, WebMVC, транзакции, JDBC |
+| Spring AI (`spring-ai-client-chat`, `spring-ai-openai`) | 2.0.0 | `ChatClient` для OpenAI-совместимого провайдера ИИ-ассистента |
 | Tomcat (embedded) | 11.0.25 | Servlet-контейнер REST API; патч 11.0.24→11.0.25 — требование trivy (CRITICAL/HIGH) |
 | Jackson 3 (`tools.jackson`) | 3.1.7 | JSON приложения: DTO, тела запросов, Actuator, `ObjectMapper` в коде |
 | Jackson 2 (annotations / core / databind) | 2.21.7 | Аннотации (`@JsonIgnore`, `@JsonProperty`, `@JsonInclude`) — общий артефакт, на который опирается Jackson 3; core/databind — только транзитивно (swagger-core, MinIO, jjwt-jackson) |
@@ -60,14 +62,14 @@ REST API системы управления заявками. Предоста�
 ```
 com.ukhanov.realhelpdesk
 ├── core — общая инфраструктурная часть, не зависящая от предметной области
-│   ├── annotation, config, controller, exception
+│   ├── ai, annotation, config, controller, exception
 │   ├── filter, http, log, mail, observability, pagination
 │   ├── security (accesscontrol, captcha, handler, keycloak, limiter, ratelimit, user)
 │   └── storage
 ├── domain — доменная модель: сущности, репозитории и доменные правила
-│   ├── portal, ticket, message, attachment, notification, knowledgedb
+│   ├── ai, portal, ticket, message, attachment, notification, knowledgedb
 └── feature — функциональные модули: REST-слой по областям применения
-    ├── portalmanager, ticketmanager, messagemanager
+    ├── aimanager, portalmanager, ticketmanager, messagemanager
     ├── attachmentmanager, notificationmanager, usermanager
     └── knowledgedbmanager
 ```
@@ -162,6 +164,40 @@ long polling. Оба используют общий курсор `afterId` и �
 
 Подробнее: [`docs/notifications.md`](docs/notifications.md)
 
+## ИИ-ассистент
+
+Ассистент привязан к порталу 1:1 и создаётся выключенным; для существующих
+порталов — ленивое создание при первом обращении. Управление (настройки,
+журналы, анализ, черновики, чат, правила оповещений) доступно владельцу
+портала, доверенным пользователям (`allowedUserIds`) и `ROLE_OPERATOR`.
+Публичный пользователь получает только ответ ассистента в заявке.
+
+Провайдер — OpenAI-совместимый API, один профиль на портал: `baseUrl`,
+`apiKey`, `model`, `temperature`, `maxTokens`, `timeoutSeconds`. Вызовы идут
+через `ChatClient` Spring AI (`AI_CHAT_FACTORY=openai`); в тестах подменяется
+фабрикой `AI_CHAT_FACTORY=fake`. API-ключ хранится в Vault
+(`secret/data/realhelpdesk/portals/{portalId}/ai`, поле `apiKey`), через API
+не возвращается — только флаг `apiKeySet`; в логах и истории настроек ключ не
+раскрывается (маска `***`).
+
+При передаче владения порталом API-ключ **очищается**: новый владелец
+получает уведомление `AI_KEY_CLEARED` и задаёт ключ заново; остальные
+настройки и история передаются. Удаление портала мягко скрывает ассистента,
+его журналы, анализы, черновики, чат, правила и персональные настройки.
+
+Возможности: одиночный, пакетный и интервальный анализ заявок с историей;
+черновики ответов в режимах `DRAFT_ONLY` (подтверждение) и `AUTO_SEND`;
+чат портала и заявки; условные оповещения по промту правил; лимиты на
+агента (запросы, токены, символы, отдельно чат и пакетный анализ).
+Превышение лимита отдаёт `403`, блокирует только ИИ-операции, пишется в
+журнал и уведомляет пользователей портала. Все изменения настроек и
+обращения к модели фиксируются в журналах бессрочно. LLM-вызовы идут
+асинхронно вне транзакций; сбой провайдера не ломает основную операцию.
+Наблюдаемость: метрики `ai.*` и спан `ai.provider.call`.
+
+Подробнее: [`docs/api.md`](docs/api.md), [`docs/configuration.md`](docs/configuration.md),
+[`docs/notifications.md`](docs/notifications.md), [`docs/access-control.md`](docs/access-control.md)
+
 ## Рейт-лимиты
 
 Ограничения считаются отдельно по клиентскому IP и по эндпоинту; превышение
@@ -240,7 +276,10 @@ Swagger UI работает в dev-контуре: включён стартер
 
 Юнит-тесты и JPA-слайсы (`@DataJpaTest` на H2) идут на хосте без Docker;
 интеграционные `*IT` — тоже на хосте, но требуют Docker: Testcontainers
-поднимает PostgreSQL 18 и MinIO. E2E-сценарии — только на поднятом dev-стеке;
+поднимает PostgreSQL 18 и MinIO. ИИ-сценарии (`AiAssistant*IT`) работают с
+подменённой моделью (`FakeChatModel`) и in-memory хранилищем ключей; сценарии
+управления доступом, лимитами, передачей владения и удалением портала
+проверяются по HTTP. E2E-сценарии — только на поднятом dev-стеке;
 нагрузочное тестирование идёт по полному пользовательскому сценарию через k6.
 
 `make e2e-all` прогоняет все сценарии: вход через Keycloak, базовые CRUD
@@ -269,6 +308,7 @@ E2E-цели не поднимают и не пересобирают конте
 | Literal-значения MinIO, капчи, Keycloak, `spring.mail.*`, всех `ratelimit.limits.*` | Контекст стартует без `.env` и без docker-инфры; тестовые значения, секретов нет |
 | `spring.liquibase.enabled=true`, `contexts=schema`, `ddl-auto=validate` | Схему в контейнере создаёт миграция, Hibernate её только сверяет с сущностями — расхождение валит IT |
 | `management.opentelemetry.enabled=false`, `management.server.port=0`, health `minio`/`mail` выключены | Экспорт трейсов не нужен, индикаторы без реальных сервисов валили бы `/actuator/health` в 503 |
+| `ai.secrets.backend=memory`, `ai.chat.factory=fake` | Ключи ИИ хранятся в памяти, модель подменена `FakeChatModel` — ИИ-сценарии не ходят к провайдеру |
 
 Профиль включается в `@SpringBootTest` IT явно —
 `properties = "spring.profiles.active=test"`; его читают и `@DataJpaTest`-слайсы на

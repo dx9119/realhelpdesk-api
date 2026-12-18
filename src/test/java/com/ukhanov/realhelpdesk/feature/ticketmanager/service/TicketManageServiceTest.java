@@ -31,6 +31,8 @@ import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
 import com.ukhanov.realhelpdesk.domain.portal.service.PortalDomainService;
+import com.ukhanov.realhelpdesk.domain.ticket.event.TicketCreatedEvent;
+import com.ukhanov.realhelpdesk.domain.ticket.event.TicketUpdatedEvent;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketLiveStatus;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketModel;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketPriority;
@@ -81,6 +83,8 @@ class TicketManageServiceTest {
     private TicketRepository mockTicketRepository;
     @Mock
     private NotificationPublisher mockNotificationPublisher;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher mockEventPublisher;
 
     @Captor
     private ArgumentCaptor<TicketModel> ticketCaptor;
@@ -103,7 +107,7 @@ class TicketManageServiceTest {
                 mockPaginationAdapter,
                 mockEmailDeliveryService, mockTicketAccessValidationService, mockTicketRepository,
                 mockNotificationPublisher, Mappers.getMapper(TicketMapper.class), ObservationRegistry.NOOP,
-                new BusinessMetrics(meterRegistry));
+                new BusinessMetrics(meterRegistry), mockEventPublisher);
 
         UserModel currentUser = new UserModel();
         currentUser.setId(USER_ID);
@@ -168,6 +172,7 @@ class TicketManageServiceTest {
         verify(mockEmailDeliveryService).initNotifyPortalUsers(eq(portal), eq(EmailTemplateId.TICKET_CREATED),
                 modelCaptor.capture(), eq(NotificationEvent.NEW_TICKET));
         assertThat(modelCaptor.getValue()).containsEntry("ticketId", TICKET_ID).containsEntry("portalId", PORTAL_ID);
+        verify(mockEventPublisher).publishEvent(any(TicketCreatedEvent.class));
     }
 
     // ────────────────────────────────────────────────
@@ -196,6 +201,7 @@ class TicketManageServiceTest {
         assertThat(modelCaptor.getValue()).containsEntry("ticketId", TICKET_ID)
                 .containsEntry("portalId", PORTAL_ID)
                 .containsEntry("status", TicketStatus.CLOSED.name());
+        verify(mockEventPublisher).publishEvent(any(TicketUpdatedEvent.class));
     }
 
     @Test
@@ -237,6 +243,7 @@ class TicketManageServiceTest {
         assertThat(modelCaptor.getValue()).containsEntry("ticketId", TICKET_ID)
                 .containsEntry("portalId", PORTAL_ID)
                 .containsEntry("priority", TicketPriority.HIGH.name());
+        verify(mockEventPublisher).publishEvent(any(TicketUpdatedEvent.class));
     }
 
     @Test

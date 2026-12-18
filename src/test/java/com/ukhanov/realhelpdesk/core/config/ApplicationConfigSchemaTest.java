@@ -244,6 +244,35 @@ class ApplicationConfigSchemaTest {
     }
 
     @Test
+    @DisplayName("Ключи ИИ-ассистента: политика Vault разрешает чтение, запись и удаление пути порталов")
+    void vault_aiPortalKeysPolicy_allowsManage() throws Exception {
+
+        // given
+        String policy = Files.readString(VAULT_APP_POLICY, StandardCharsets.UTF_8);
+
+        // when / then
+        assertThat(policyCapabilities(policy, "secret/data/realhelpdesk/portals/*"))
+                .as("data-путь ключей порталов: приложение читает и записывает ключ")
+                .contains("read", "create", "update");
+        assertThat(policyCapabilities(policy, "secret/metadata/realhelpdesk/portals/*"))
+                .as("metadata-путь ключей порталов: удаление ключа при передаче и удалении портала")
+                .contains("read", "delete", "list");
+    }
+
+    /** Capabilities из блока {@code path "<path>" { ... }} политики Vault. */
+    private Set<String> policyCapabilities(String policy, String path) {
+        Pattern block = Pattern.compile("path\\s+\"" + Pattern.quote(path) + "\"\\s*\\{([^}]*)}", Pattern.DOTALL);
+        Matcher matcher = block.matcher(policy);
+        assertThat(matcher.find()).as("в политике нет блока path \"" + path + "\"").isTrue();
+        Set<String> result = new LinkedHashSet<>();
+        Matcher capabilities = Pattern.compile("\"([a-z]+)\"").matcher(matcher.group(1));
+        while (capabilities.find()) {
+            result.add(capabilities.group(1));
+        }
+        return result;
+    }
+
+    @Test
     @DisplayName("ddl-auto закреплён в коде: validate, деструктивный режим не появится в конфигурации среды")
     void ddlAuto_pinnedToValidate_neverDestructive() throws Exception {
 

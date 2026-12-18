@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ИИ-ассистент портала: таблицы настроек/журналов/анализов/черновиков/чата/правил
+  оповещений, персональные настройки ИИ-оповещений и авторство AI-сообщений
+  (author_id nullable, sender_type, ai_assistant_id). Новые события ИИ в CHECK
+  каталогов — отдельным changeset, чтобы enum-значения пересоздавались отдельно.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="009-ai-assistant" author="ukhanov">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="ai_assistants"/>
+            </not>
+        </preConditions>
+        <sqlFile path="db/changelog/sql/009-ai-assistant.sql"
+                 encoding="UTF-8"
+                 splitStatements="true"
+                 endDelimiter=";"/>
+    </changeSet>
+
+    <changeSet id="009-ai-notification-events" author="ukhanov">
+        <sqlFile path="db/changelog/sql/009-ai-notification-events.sql"
+                 encoding="UTF-8"
+                 splitStatements="true"
+                 endDelimiter=";"/>
+    </changeSet>
+
+</databaseChangeLog>

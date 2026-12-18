@@ -20,7 +20,9 @@ import com.ukhanov.realhelpdesk.core.observability.BusinessMetrics;
 import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.domain.message.model.MessageModel;
+import com.ukhanov.realhelpdesk.domain.message.model.MessageSenderType;
 import com.ukhanov.realhelpdesk.domain.message.service.MessageDomainService;
+import com.ukhanov.realhelpdesk.domain.ticket.event.MessageCreatedEvent;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketAccessStatus;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketLiveStatus;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketModel;
@@ -64,6 +66,8 @@ class MessageManageServiceTest {
     private EmailDeliveryService mockEmailDeliveryService;
     @Mock
     private NotificationPublisher mockNotificationPublisher;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher mockEventPublisher;
 
     @Captor
     private ArgumentCaptor<TicketModel> ticketCaptor;
@@ -87,7 +91,7 @@ class MessageManageServiceTest {
         service = new MessageManageService(mockMessageMapper, mockCurrentUserProvider, mockTicketDomainService,
                 mockMessageDomainService,
                 mockEmailDeliveryService, mockNotificationPublisher,
-                new BusinessMetrics(meterRegistry));
+                new BusinessMetrics(meterRegistry), mockEventPublisher);
     }
 
     // ────────────────────────────────────────────────
@@ -132,6 +136,7 @@ class MessageManageServiceTest {
 
         // Счётчик сообщений до вставки — для метрики первого ответа
         verify(mockMessageDomainService).countByTicketId(TICKET_ID);
+        verify(mockEventPublisher).publishEvent(any(MessageCreatedEvent.class));
 
         verifyNoMoreInteractions(mockEmailDeliveryService, mockMessageDomainService, mockTicketDomainService);
     }
@@ -250,8 +255,10 @@ class MessageManageServiceTest {
 
         when(mockMessageDomainService.getMessagesByTicketId(TICKET_ID)).thenReturn(List.of(msg1, msg2));
 
-        MessageResponse resp1 = new MessageResponse(1L, "Сообщение 1", null, null, null, null);
-        MessageResponse resp2 = new MessageResponse(2L, "Сообщение 2", null, null, null, null);
+        MessageResponse resp1 = new MessageResponse(1L, "Сообщение 1", null, null, MessageSenderType.USER, false, null,
+                null, null);
+        MessageResponse resp2 = new MessageResponse(2L, "Сообщение 2", null, null, MessageSenderType.USER, false, null,
+                null, null);
 
         when(mockMessageMapper.toResponse(msg1)).thenReturn(resp1);
         when(mockMessageMapper.toResponse(msg2)).thenReturn(resp2);

@@ -296,10 +296,20 @@ e2e-прогон не запускается.
 | `make e2e-portal-access-kc` | Портал через Keycloak (Bearer, CRUD) | `scripts/e2e-portal-access-kc.sh` |
 | `make e2e-notifications-kc` | Уведомления через Keycloak (Bearer) | `scripts/e2e-notifications-kc.sh` |
 | `make e2e-knowledgebase-kc` | База знаний через Keycloak (Bearer, CRUD, поиск, права) | `scripts/e2e-knowledgebase-kc.sh` |
+| `make e2e-ai-assistant-kc` | ИИ-ассистент через Keycloak и реального провайдера | `scripts/e2e-ai-assistant-kc.sh` |
 | `make e2e-ratelimit` | Рейт-лимиты (ручной прогон; логика покрыта `RateLimitServiceTest`) | `scripts/e2e-ratelimit.sh` |
 
 Сценарии не проверяют owner-transfer: передача владения доступна и через
 Bearer-токен, но покрыта юнит-тестами `PortalOwnerTransferServiceTest`.
+
+`e2e-ai-assistant-kc` требует доступный OpenAI-совместимый сервер (llama.cpp
+и т.п.) и в `e2e-all` не входит. Параметры: `AI_AGENT_URL` (по умолчанию
+`http://127.0.0.1:8090/v1`), `AI_AGENT_MODEL` (`qwen4`), ключ —
+`AI_AGENT_API_KEY` или файл `AI_AGENT_KEY_FILE`. Скрипт задаёт
+`maxTokens=1024`, чтобы reasoning-модель успела выдать непустой `content`;
+пустой ответ провайдера API трактует как 502.
+Скрипт удаляет артефакты прошлых прогонов (портал с префиксом `e2e-ai`) и
+идемпотентен. Для приложения на другом порту: `BASE=http://localhost:8082/api/v1`.
 
 В `e2e-all` не входит `e2e-ratelimit`: логика бакетов, 429 и `Retry-After`
 целиком покрыта `RateLimitServiceTest`, а прогон тратит десятки

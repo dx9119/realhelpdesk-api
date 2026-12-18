@@ -264,3 +264,46 @@ TICKET_DELETED, PORTAL_DELETED, PORTAL_TRANSFER_*, NONE`.
 Удаление портала (`POST /portals/bulk-delete`) — мягкое: портал скрывается, а его
 статьи БЗ каскадно скрываются через `isDeleted`/`timeDelete`.
 
+## ИИ-ассистент (`/portals/{portalId}/ai-assistant`)
+
+Префикс — `/api/v1/portals/{portalId}/ai-assistant`. Все эндпоинты требуют
+доступа уровня управления порталом (`canManage`: владелец, доверенный
+пользователь, `ROLE_OPERATOR`); публичный пользователь получает `403`.
+Схемы DTO и примеры — в Swagger UI (`/swagger-ui.html`).
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /` | Настройки агента + `ETag`; ключ не возвращается, только `apiKeySet` |
+| `PUT /`, `PATCH /` | Замена / частичное обновление настроек, `If-Match`; `apiKey` — write-only |
+| `POST /enable`, `POST /disable` | Включение (после обязательных настроек) / выключение |
+| `GET /settings-history` | Журнал изменений настроек (пагинация, значения ключа замаскированы) |
+| `GET /activity-log` | Журнал обращений к модели: промты, ответы, токены, ошибки |
+| `GET /notification-rules`, `PUT /notification-rules` | Правила оповещений портала (промт условия) |
+| `GET /notification-preferences`, `PUT /notification-preferences` | Персональные настройки каналов in-app/email по событиям |
+| `POST /analyze/tickets/{ticketId}` | Одиночный анализ заявки |
+| `POST /analyze/batch`, `POST /analyze/range` | Пакетный анализ по списку или за интервал создания |
+| `GET /analyses` | История анализов (пагинация, фильтр `ticketId`) |
+| `POST /tickets/{ticketId}/reply-drafts` | Генерация черновика ответа |
+| `GET /reply-drafts` | Список черновиков (фильтры `ticketId`, `status`) |
+| `PATCH /reply-drafts/{draftId}` | Редактирование черновика (`EDITED`) |
+| `POST /reply-drafts/{draftId}/send` | Публикация черновика как AI-сообщения (`SENT`) |
+| `POST /chat`, `GET /chat` | Чат портала: отправка сообщения и история |
+| `POST /tickets/{ticketId}/chat`, `GET /tickets/{ticketId}/chat` | Чат заявки: отправка сообщения и история |
+
+Соглашения:
+
+- Промты и ключ необязательны при включении; обязательны провайдер (`baseUrl`,
+  `model`), ключ, область знаний и лимиты. Ключ хранится в Vault, в БД —
+  только флаг `apiKeySet`.
+- Режим ответов: `DRAFT_ONLY` — черновик ждёт подтверждения; `AUTO_SEND` —
+  сгенерированный ответ публикуется в заявке как сообщение с `senderType=AI`.
+- Анализ пропускает удалённые заявки и заявки вне области (`ticketScope`,
+  `ticketsFrom`) — их id возвращаются в `skippedTicketIds`.
+- Превышение любого лимита агента (запросы, токены, символы, отдельно чат и
+  пакет) — `403`; блокируются только ИИ-операции, пишется запись журнала и
+  уходит оповещение `AI_LIMIT_REACHED`.
+- Публичных эндпоинтов ассистента нет: публичный пользователь видит только
+  AI-сообщение в заявке (`MessageResponse.senderType=AI`).
+- При передаче владения порталом ключ очищается, `apiKeySet=false`, новый
+  владелец получает `AI_KEY_CLEARED`; остальные настройки и история переходят.
+

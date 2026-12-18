@@ -9,6 +9,7 @@ import java.util.Set;
 
 import jakarta.mail.MessagingException;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,8 @@ import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
 import com.ukhanov.realhelpdesk.domain.portal.service.PortalDomainService;
+import com.ukhanov.realhelpdesk.domain.ticket.event.TicketCreatedEvent;
+import com.ukhanov.realhelpdesk.domain.ticket.event.TicketUpdatedEvent;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketLiveStatus;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketModel;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketPriority;
@@ -62,6 +65,7 @@ public class TicketManageService {
     private final TicketMapper ticketMapper;
     private final ObservationRegistry observationRegistry;
     private final BusinessMetrics businessMetrics;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TicketResponse getTicketById(Long ticketId) throws TicketException {
         Objects.requireNonNull(ticketId, "ticketId не должен быть null");
@@ -101,6 +105,7 @@ public class TicketManageService {
             emailDeliveryService.initNotifyPortalUsers(portal, EmailTemplateId.TICKET_CREATED,
                     Map.of("ticketId", saved.getId(), "portalId", portal.getId()), NotificationEvent.NEW_TICKET);
 
+            eventPublisher.publishEvent(new TicketCreatedEvent(saved.getId(), portalId, user.getId(), Instant.now()));
             created = true;
             return new CreateTicketResponse(saved.getId());
         } finally {
@@ -201,6 +206,8 @@ public class TicketManageService {
             emailDeliveryService.initNotifyPortalUsers(portal, EmailTemplateId.TICKET_STATUS,
                     Map.of("ticketId", ticketSaved.getId(), "portalId", portalId, "status", status.name()),
                     NotificationEvent.CHANGE_TICKET);
+            eventPublisher.publishEvent(new TicketUpdatedEvent(ticketId, portalId,
+                    currentUserProvider.getCurrentUserId(), "status", Instant.now()));
             changed = true;
         } finally {
             // finally вместо catch: сбой наблюдения фиксируется для любого исключения, включая RuntimeException
@@ -240,6 +247,8 @@ public class TicketManageService {
         emailDeliveryService.initNotifyPortalUsers(portal, EmailTemplateId.TICKET_PRIORITY,
                 Map.of("ticketId", ticketSaved.getId(), "portalId", portal.getId(), "priority", priority.name()),
                 NotificationEvent.CHANGE_TICKET);
+        eventPublisher.publishEvent(new TicketUpdatedEvent(ticketId, portalId,
+                currentUserProvider.getCurrentUserId(), "priority", Instant.now()));
     }
 
     public void deleteTicket(Long ticketID, Long portalId)

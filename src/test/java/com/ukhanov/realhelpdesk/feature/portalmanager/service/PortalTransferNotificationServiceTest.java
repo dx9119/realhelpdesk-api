@@ -258,6 +258,23 @@ class PortalTransferNotificationServiceTest {
         assertThat(modelCaptor.getValue()).containsEntry("portalId", PORTAL_ID);
     }
 
+    @Test
+    @DisplayName("Очистка API-ключа ИИ: in-app и email новому владельцу с событием AI_KEY_CLEARED")
+    void notifyAiKeyCleared_newOwner_sendsInAppAndEmail() throws Exception {
+
+        // given / when
+        service.notifyAiKeyCleared(portal, proposed);
+
+        // then
+        verify(notificationPublisher).publishToUsers(
+                org.mockito.ArgumentMatchers.argThat(command -> command.event() == NotificationEvent.AI_KEY_CLEARED
+                        && command.recipients().contains(PROPOSED_ID)
+                        && command.portalId().equals(PORTAL_ID)));
+        verify(emailDeliveryService).sendUserNotification(eq(PROPOSED_EMAIL), eq(EmailTemplateId.AI_KEY_CLEARED),
+                modelCaptor.capture(), eq(NotificationEvent.AI_KEY_CLEARED), eq(PROPOSED_ID));
+        assertThat(modelCaptor.getValue()).containsEntry("portalId", PORTAL_ID);
+    }
+
     // ────────────────────────────────────────────────
     // Helpers
     // ────────────────────────────────────────────────

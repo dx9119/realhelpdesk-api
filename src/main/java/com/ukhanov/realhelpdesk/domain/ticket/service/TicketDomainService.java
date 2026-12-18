@@ -1,5 +1,6 @@
 package com.ukhanov.realhelpdesk.domain.ticket.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -85,6 +86,14 @@ public class TicketDomainService {
         logger.debug("Получение ID заявок без ответа для портала с ID: {}", portalId);
         return ticketRepository.findOpenTicketIdsWithoutMessagesByPortalIdAndLiveStatus(portalId,
                 TicketLiveStatus.ACTIVE);
+    }
+
+    public List<TicketModel> getTicketsByPortalIdAndPeriod(Long portalId, Instant from, Instant to) {
+        Objects.requireNonNull(portalId, "portalId не должен быть null");
+        Objects.requireNonNull(from, "from не должен быть null");
+        Objects.requireNonNull(to, "to не должен быть null");
+        return ticketRepository.findByPortalIdAndTicketLiveStatusAndCreatedAtBetween(portalId, TicketLiveStatus.ACTIVE,
+                from, to);
     }
 
     public Set<Long> getIdTicketWithStatus(Long portalId, TicketStatus status) {

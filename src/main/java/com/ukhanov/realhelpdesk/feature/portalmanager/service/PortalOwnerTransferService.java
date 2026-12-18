@@ -19,6 +19,7 @@ import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserStatus;
 import com.ukhanov.realhelpdesk.core.security.user.service.UserDomainService;
+import com.ukhanov.realhelpdesk.domain.ai.service.AiAssistantLifecycleService;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryEvent;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryRecordCommand;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
@@ -67,6 +68,7 @@ public class PortalOwnerTransferService {
     private final LimitService limitService;
     private final PortalTransferNotificationService notificationService;
     private final PortalTransferResponseFactory responseFactory;
+    private final AiAssistantLifecycleService aiAssistantLifecycleService;
 
     /**
      * Инициирование передачи владельцем: владелец подтверждает личность через bearer-токен. Активный запрос может быть
@@ -159,6 +161,12 @@ public class PortalOwnerTransferService {
 
         logger.info("Портал {} передан: владелец {} → {}", portalId, oldOwner.getId(), proposed.getId());
         notificationService.notifyTransferAccepted(portal, transfer, oldOwner, proposed, allowed);
+
+        // Ключ провайдера принадлежит прежнему владельцу: новый владелец вводит свой
+        boolean apiKeyCleared = aiAssistantLifecycleService.clearApiKeyOnOwnerTransfer(portalId, proposed.getId());
+        if (apiKeyCleared) {
+            notificationService.notifyAiKeyCleared(portal, proposed);
+        }
 
         return responseFactory.toResponse(transfer, portal, oldOwner, proposed);
     }

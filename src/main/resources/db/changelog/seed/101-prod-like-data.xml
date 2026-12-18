@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Производственно-подобный демо-набор: несколько пользователей и порталов,
+  заявки, переписка, уведомления, база знаний и данные ИИ-ассистента.
+
+  changeset помечен context="seed": применяется только при явном
+  DB_MIGRATIONS_CONTEXTS=schema,seed (в dev-профиле — по умолчанию).
+  Контур schema оставляет базу пустой.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="101-prod-like-data" author="ukhanov" context="seed">
+        <sqlFile path="db/changelog/seed/101-prod-like-data.sql"
+                 encoding="UTF-8"
+                 splitStatements="true"
+                 endDelimiter=";"/>
+    </changeSet>
+
+</databaseChangeLog>

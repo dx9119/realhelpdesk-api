@@ -1,6 +1,7 @@
 package com.ukhanov.realhelpdesk.feature.messagemanager.service;
 
 import java.io.UnsupportedEncodingException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,6 +9,7 @@ import java.util.Set;
 
 import jakarta.mail.MessagingException;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.ukhanov.realhelpdesk.core.mail.model.EmailTemplateId;
@@ -18,6 +20,7 @@ import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
 import com.ukhanov.realhelpdesk.domain.message.model.MessageModel;
 import com.ukhanov.realhelpdesk.domain.message.service.MessageDomainService;
+import com.ukhanov.realhelpdesk.domain.ticket.event.MessageCreatedEvent;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketModel;
 import com.ukhanov.realhelpdesk.domain.ticket.model.TicketStatus;
 import com.ukhanov.realhelpdesk.domain.ticket.service.TicketDomainService;
@@ -46,6 +49,7 @@ public class MessageManageService {
     private final EmailDeliveryService emailDeliveryService;
     private final NotificationPublisher notificationPublisher;
     private final BusinessMetrics businessMetrics;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CreateMessageResponse createMessage(CreateMessageRequest request, Long ticketId, Long portalId)
             throws MessagingException, TicketException, UnsupportedEncodingException {
@@ -81,6 +85,8 @@ public class MessageManageService {
                 NotificationEvent.NEW_MESSAGE,
                 ticket.getAuthor().getId());
 
+        eventPublisher.publishEvent(new MessageCreatedEvent(message.getId(), ticketId, portalId, user.getId(),
+                message.getSenderType(), Instant.now()));
         logger.info("Сообщение сохранено для заявки с ID: {}", ticketId);
         return new CreateMessageResponse(message.getId());
     }

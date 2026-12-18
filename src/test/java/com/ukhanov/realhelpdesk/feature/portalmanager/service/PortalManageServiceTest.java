@@ -22,6 +22,7 @@ import com.ukhanov.realhelpdesk.core.security.limiter.exception.LimitException;
 import com.ukhanov.realhelpdesk.core.security.limiter.service.LimitService;
 import com.ukhanov.realhelpdesk.core.security.user.CurrentUserProvider;
 import com.ukhanov.realhelpdesk.core.security.user.model.UserModel;
+import com.ukhanov.realhelpdesk.domain.ai.service.AiAssistantDomainService;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryEvent;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalHistoryRecordCommand;
 import com.ukhanov.realhelpdesk.domain.portal.model.PortalModel;
@@ -73,6 +74,9 @@ class PortalManageServiceTest {
     @Mock
     private PortalHistoryService portalHistoryService;
 
+    @Mock
+    private AiAssistantDomainService aiAssistantDomainService;
+
     private PortalManageService service;
 
     @Captor
@@ -83,7 +87,8 @@ class PortalManageServiceTest {
         service = new PortalManageService(
                 currentUserProvider, portalDomainService, paginationAdapter,
                 limitService, emailDeliveryService,
-                notificationPublisher, portalHistoryService, Mappers.getMapper(PortalMapper.class));
+                notificationPublisher, portalHistoryService, Mappers.getMapper(PortalMapper.class),
+                aiAssistantDomainService);
 
         UserModel owner = new UserModel();
         owner.setId(OWNER_ID);
@@ -115,6 +120,7 @@ class PortalManageServiceTest {
 
         // then
         assertThat(response.id()).isEqualTo(PORTAL_ID);
+        verify(aiAssistantDomainService).createDefaultForPortal(PORTAL_ID);
         verify(emailDeliveryService).initNotifyPortalUsers(any(PortalModel.class),
                 eq(EmailTemplateId.PORTAL_CREATED), modelCaptor.capture(), eq(NotificationEvent.NEW_PORTAL));
         assertThat(modelCaptor.getValue()).containsEntry("portalId", PORTAL_ID);
