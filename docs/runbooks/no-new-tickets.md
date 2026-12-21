@@ -20,7 +20,7 @@
 3. **Метрики Mimir**: `curl -s -G localhost:9090/prometheus/api/v1/query --data-urlencode 'query=rate(tickets_total[5m])'`
    — «Заявки создано /мин» — как давно упала скорость (имя счётчика `tickets_total`, не
    `tickets_created_total`; серия появляется после первой заявки после старта — см. metrics.md);
-   `curl -s -G localhost:9090/prometheus/api/v1/query --data-urlencode 'query=rate(http_server_requests_seconds_count{uri=~"/tickets.*",method="POST"}[5m])'` —
+   `curl -s -G localhost:9090/prometheus/api/v1/query --data-urlencode 'query=rate(http_server_requests_seconds_count{uri=~"/api/v1/tickets|/api/v1/portals/.+/tickets",method="POST"}[5m])'` —
    ушёл ли POST /tickets (если GET есть, а POST нет — авторизация/валидация).
 4. **Логи** (stdout процесса: `make run-local 2>&1 | tee app.log`): `grep -E "POST|tickets" app.log | tail -50` —
    доходят ли запросы, какие ответы.

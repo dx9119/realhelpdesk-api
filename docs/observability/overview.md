@@ -69,7 +69,7 @@ management-порту, логи пишутся в stdout как обычно. В
 - **Теги** — конечные enum'ы (`TicketStatus`, `NotificationEvent`), группы (`content_type` — часть
   MIME до `/`), результаты (`success`/`failure`). Запрещённые значения (userId, ticketId, email,
   sessionId, token, password, полный URL) срезает `ignoreTags` в `ObservabilityConfiguration`;
-  регрессия — `HttpObservabilityIT.prohibitedTagsAreAbsent`.
+  регрессия — `HttpObservabilityIT.meters_afterRequests_haveNoHighCardinalityTags`.
 - **URI** — только паттерн маршрута (`/api/v1/tickets/{id}`), потолок 100 уникальных значений на
   `http.server.requests`, сверху DENY.
 - **Deny-списки** — шумные/вводящие в заблуждение биндеры отключены свойствами

@@ -57,7 +57,7 @@ public class AttachmentController {
 
     public AttachmentController(AttachmentManageService attachmentManageService, StaticProperties staticProperties) {
         this.attachmentManageService = attachmentManageService;
-        this.staticProperties = Objects.requireNonNull(staticProperties, "staticProperties must not be null");
+        this.staticProperties = Objects.requireNonNull(staticProperties, "staticProperties не должен быть null");
     }
 
     @Operation(summary = "Загрузка вложения",

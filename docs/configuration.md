@@ -129,14 +129,21 @@ make run-local          # SPRING_PROFILES_ACTIVE=dev,host
 ```
 
 В `infrastructure/.env` переменной `SPRING_PROFILES_ACTIVE` быть не должно:
-`run-local.sh` экспортирует её ДО загрузки `.env`, и значение из файла
-перезаписало бы профиль, выбранный скриптом (инвариант проверяет
-`ApplicationConfigSchemaTest`).
+`run-local.sh` загружает `.env`, а затем принудительно выставляет `dev,host`,
+поэтому значение из файла было бы перезаписано и вводило бы в заблуждение.
+Отсутствие ключа в `infrastructure/.env.dev.example` проверяет
+`ApplicationConfigSchemaTest`.
 
 | Профиль | Файл | Что включает |
 |---|---|---|
 | `dev` | `application-dev.properties` | Локальная отладка: DEBUG по приложению, SQL-логи Hibernate без значений параметров, статистика Hibernate, экспорт трейсов в Tempo (`localhost:4318`) |
-| `host` | `application-host.properties` | Запуск на хосте поверх `dev` (IDEA/CLI): loopback-адреса БД/MinIO/почты, spring-boot-docker-compose |
+| `host` | `application-host.properties` | Запуск на хосте поверх `dev` (IDEA/CLI): loopback-адреса БД/MinIO/почты; spring-boot-docker-compose настроен, но выключен (`enabled=false` из `dev`) |
+| `test` | `src/test/resources/application-test.properties` | Только тесты: активируется явно в `@SpringBootTest`-IT; тестовые бины `@Profile("test")`, fake-модель ИИ, отключён OTel |
+
+Профили используются и в коде: `@Profile("dev")` включает `DevOpsController`
+(сброс рейт-лимитов для e2e), `@Profile("test")` — тестовые
+`TestAuthenticationConfiguration` и `FakeAiChatClientFactory`. В unit-срезах
+`@DataJpaTest` профиль `test` не активируется.
 
 Ключи Keycloak (`KC_JWK_SET_URI`, `KC_ISSUER_URI`) живут в
 `application.properties` и действуют во всех профилях: внешний выпуск
@@ -162,16 +169,17 @@ make run-local          # SPRING_PROFILES_ACTIVE=dev,host
 | SMTP (smtp4dev) | `smtp` | `127.0.0.1` | `25` |
 
 Keycloak: `KC_JWK_SET_URI` из `.env` указывает на `keycloak:8080` —
-переопределить его в `application-host.properties` нельзя, так как
-переменная окружения хоста имеет приоритет над profile-файлами. Для
-запуска Keycloak с хоста задайте `KC_JWK_SET_URI=http://127.0.0.1:8180/...`
-в env-переменной запуска (IDEA или `run-local.sh`).
+в `application-host.properties` он не задан: loopback-адрес задаёт
+env-переменная запуска (`run-local.sh` подставляет
+`http://127.0.0.1:8180/realms/realhelpdesk/protocol/openid-connect/certs`,
+run-конфиг IDEA хранит его в env-карте).
 
-spring-boot-docker-compose: при старте с профилем `host` модуль
-автоматически поднимает стек из `docker-compose.host.yaml`
-(profiles `infra,local-tools`, `lifecycle-management=start-only`).
-Стек не останавливается вместе с приложением — им дальше пользуются
-`make` и e2e-сценарии. В тестах профиль `host` не активен.
+spring-boot-docker-compose: в `application-host.properties` заданы файл
+`docker-compose.host.yaml` (profiles `infra,local-tools`,
+`lifecycle-management=start-only`) и loopback-порты, но модуль выключен:
+`spring.docker.compose.enabled=false` задан в `application-dev.properties`,
+а `host` это свойство не переопределяет. Инфраструктуру поднимает
+`make dev-run`; в тестах профиль `host` не активен.
 
 ### Запуск из IDEA
 
@@ -231,16 +239,16 @@ smtp4dev нужен dev и e2e: подтверждение email, передач
 Пустой `MAIL_HOST` валит старт (переменная обязательна), адрес локального
 SMTP (`localhost`, `127.0.0.1`, контейнер `smtp`) — штатная конфигурация dev и
 тестов. Доступность
-сервера отдаёт health-группа `smtp` (`/actuator/health/mail`, рукопожатие без
-письма, кэш 5 с); она вне readiness — недоступная почта не останавливает
-приём заявок.
+сервера отдаёт health-группа `smtp` (`/actuator/health/smtp`; в деталях блок
+`mail`, рукопожатие без письма, кэш 5 с); она вне readiness — недоступная почта
+не останавливает приём заявок.
 
 ## ИИ-ассистент
 
 Ключи провайдера хранятся в Vault KV v2 по пути
 `secret/data/realhelpdesk/portals/{portalId}/ai` (поле `apiKey`), политика
-`rhd-app` даёт приложению `read`/`create`/`update`/`delete` на
-`secret/data/realhelpdesk/portals/*` и `read`/`delete` на
+`rhd-app` даёт приложению `read`/`create`/`update` на
+`secret/data/realhelpdesk/portals/*` и `read`/`delete`/`list` на
 `secret/metadata/realhelpdesk/portals/*`. Путь динамический — через
 `spring.config.import` он не импортируется. В профиле `test` используется
 in-memory хранилище и fake-фабрика клиентов.
@@ -357,8 +365,8 @@ changeset'ы). `make dev-down--del-volumes` удаляет том PostgreSQL.
 * Удаление колонки — полный флоу: отключение в сущности → migration →
   проверка, что все места кода очищены → удаление. Не удаляйте колонку,
   пока на ней есть активные зависимости.
-* Сиквенты и генерация ID — Liquibase управляет ими через
-  `databasechangeloglock`. Конкурентные деплои безопасны.
+* ID-колонки — `GENERATED ... AS IDENTITY`, отдельные последовательности (например, `email_log_seq`) создаются
+  миграциями; `databasechangeloglock` сериализует только запуск Liquibase (конкурентные деплои миграций).
 
 Контекст задаёт `DB_MIGRATIONS_CONTEXTS`: в `application.properties` дефолт `schema`
 (база поднимается пустой), в `dev`-профиле — `schema,seed` (при старте применяется

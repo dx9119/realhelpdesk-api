@@ -55,9 +55,9 @@ help: ## Показать список команд
 
 ## --- Приложение на хосте ---
 
-# Контур задаёт RUN_PROFILES (scripts/dev/run-local.sh добавляет к нему host —
-# loopback-адреса инфры). Инфраструктуру поднимает make dev-run, либо
-# spring-boot-docker-compose сам при старте с профилем host.
+# Профили запуска — dev,host: scripts/dev/run-local.sh загружает .env и принудительно
+# выставляет SPRING_PROFILES_ACTIVE=dev,host (host — loopback-адреса инфры).
+# Инфраструктуру поднимает make dev-run (spring-boot-docker-compose выключен профилем dev).
 run-local: env ## Приложение на хосте (профили dev,host); токены выпускает Keycloak
 	bash scripts/dev/run-local.sh
 
@@ -171,10 +171,10 @@ dev-openapi-types: dev-openapi ## Сгенерировать TypeScript-типы
 	npx --yes openapi-typescript openapi.json -o web/src/api/schema.d.ts
 
 ## --- Нагрузочное тестирование (k6, scripts/load/) ---
-# Приложение — на хосте (профиль dev: пул сидируется через /api/v1/auth/register),
-# в контейнер поднимается только k6 и смотрит на хост через host.docker.internal.
-# TRUST_PROXY_HEADERS=true задаётся инлайном в запуске приложения — доверие
-# X-Forwarded-For даёт каждой VU свой bucket рейт-лимита.
+# Приложение — на хосте; в контейнерах поднимаются инфраструктура и k6 (make load-full),
+# k6 смотрит на хост через host.docker.internal. Пул сидируется через Keycloak Admin API.
+# Приложение нужно запустить с TRUST_PROXY_HEADERS=true (TRUST_PROXY_HEADERS=true make run-local):
+# доверие X-Forwarded-For даёт каждой VU свой bucket рейт-лимита.
 
 # Служебная (не в help): k6-стек без app — профиль load + инфраструктура.
 .load-up: env

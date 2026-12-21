@@ -30,6 +30,9 @@ import com.ukhanov.realhelpdesk.feature.notificationmanager.exception.Notificati
 import com.ukhanov.realhelpdesk.feature.notificationmanager.service.NotificationManageService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -67,7 +70,12 @@ public class NotificationController {
 
     @Operation(summary = "SSE-канал уведомлений",
             description = "Одно долгоживущее соединение: клиент подписывается через EventSource, события "
-                    + "приходят как event: notification. Long polling ниже оставлен фолбэком.")
+                    + "приходят как event: notification. Браузерный EventSource передаёт access_token в query. "
+                    + "Long polling ниже оставлен фолбэком.")
+    @Parameters({
+            @Parameter(name = "access_token", in = ParameterIn.QUERY,
+                    description = "Токен для браузерного EventSource; только для GET /notifications/stream")
+    })
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @ApiResponse(responseCode = "200", description = "Поток событий Server-Sent Events (событие notification)",
             content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE, schema = @Schema(type = "string")))

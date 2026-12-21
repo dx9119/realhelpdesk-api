@@ -12,6 +12,10 @@
 | Пользователь и роль | из БД по email из claim `email`; realm-роли токена только повышают `UserRole` |
 | Обновление токена | refresh-поток Keycloak; cookie-ротации и refresh-таблицы в приложении нет |
 
+Исключение — SSE-поток `GET /api/v1/notifications/stream`: браузерный `EventSource` не умеет передавать
+заголовок, поэтому для него допускается `access_token` в query-параметре. На остальных эндпоинтах токен
+принимается только в заголовке.
+
 Роль для проверки прав приложение всегда читает из БД — блокировка
 пользователя действует сразу, не дожидаясь истечения токена. Токен без
 claim `email` отклоняется: связь запроса с учётной записью идёт по
@@ -25,6 +29,7 @@ claim `email` отклоняется: связь запроса с учётно�
 | `KeycloakAuthenticationConverter` | JWT → аутентификация: поиск/создание пользователя, синхронизация роли, проверка статуса |
 | `KeycloakWhiteUrlConfig` | Публичные пути (капча, health, OpenAPI) |
 | `KeycloakAuthenticationRoleFilter` | Роль аутентифицированного пользователя в MDC и в тег `role` метрики |
+| `SseBearerTokenResolver` | Токен в query-параметре `access_token` — только для `GET /api/v1/notifications/stream` |
 
 ## Пользователь и роль
 
@@ -47,10 +52,11 @@ claim `email` отклоняется: связь запроса с учётно�
 Синхронизация только повышает роль: адрес из `APP_OPERATOR_EMAILS` и роль,
 назначенная вручную в БД, не снимаются. Понижение делается в БД осознанно.
 
-`ROLE_OPERATOR` синхронизируется в БД, но собственных эндпоинтов у роли нет:
-утилиты обслуживания, которые она открывала (очистка отозванных токенов),
-удалены вместе с локальным JWT-контуром. Доступ к данным роль не даёт —
-удалить пользователей, заявки или иные сущности она не может.
+`ROLE_OPERATOR` синхронизируется в БД. Роль открывает права оператора базы
+знаний (категории и глобальные статьи) и управление ИИ-ассистентом портала;
+обычные порталы и заявки подчиняются общим правилам доступа
+(см. [`access-control.md`](access-control.md)). Собственных эндпоинтов
+администрирования и удаления пользователей или заявок у роли нет.
 
 ## Keycloak
 
@@ -60,8 +66,10 @@ Keycloak для локального стенда поднимается сер�
 `infrastructure/keycloak/realhelpdesk-realm.json` при первом старте
 (`--import-realm`): клиент `realhelpdesk-api` (Authorization Code + PKCE,
 direct access grant для отладки и e2e) и тестовые пользователи
-`user@example.com` / `user-pass` (`ROLE_USER`), `operator@example.com` /
-`operator-pass` (`ROLE_OPERATOR`). Схема Keycloak хранится в отдельном
+`user@example.com` (`ROLE_USER`), `operator@example.com` (`ROLE_OPERATOR`).
+Credentials в realm не хранятся: пароли тестовых пользователей синхронизирует
+`scripts/vault/kc-sync-users.sh` из `secret/realhelpdesk/keycloak-users`
+(дефолты — `user-pass`/`operator-pass`). Схема Keycloak хранится в отдельном
 кластере PostgreSQL (сервис `keycloak-postgres`, свой том
 `keycloak_postgres_data` и креды `KEYCLOAK_DB_PASSWORD`), миграции Liquibase
 приложения этого кластера не касаются.

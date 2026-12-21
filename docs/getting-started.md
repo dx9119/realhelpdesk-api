@@ -39,9 +39,11 @@ make dev-run
 пароли тестовых пользователей Keycloak с Vault.
 
 Секреты в `.env` заполнять не нужно: пустые ключи `vault-seed` генерирует сам
-(`openssl rand -hex 32`), кроме `MAIL_PASSWORD` (нужен только внешнему SMTP) и
-`KEYCLOAK_ADMIN_PASSWORD` (дефолт `admin`, как у `KC_BOOTSTRAP_ADMIN_PASSWORD`).
-Значения видны только в Vault (`http://127.0.0.1:8200/ui`).
+(`openssl rand -hex 32`); исключения — `MAIL_PASSWORD` (остаётся пустым),
+`MINIO_ROOT_USER` (`minioadmin`) и пароли тестовых пользователей Keycloak
+`KC_DEV_USER_PASSWORD`/`KC_DEV_OPERATOR_PASSWORD` (`user-pass`/`operator-pass`).
+Сгенерированные значения, включая `KEYCLOAK_ADMIN_PASSWORD`, видны в Vault
+(`http://127.0.0.1:8200/ui`).
 
 ---
 
@@ -72,7 +74,7 @@ make run-local              # приложение на хосте (dev,host); �
 | MinIO API | `http://127.0.0.1:9000` | `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` |
 | MinIO Console | `http://127.0.0.1:9001` | те же cred |
 | smtp4dev UI | `http://127.0.0.1:3000` | письма dev-стенда; SMTP `127.0.0.1:25` |
-| Keycloak | `http://127.0.0.1:8180` | `admin`/`admin` (или `KEYCLOAK_ADMIN*`), realm из `infrastructure/keycloak/` |
+| Keycloak | `http://127.0.0.1:8180` | `KEYCLOAK_ADMIN` (дефолт `admin`) / `KEYCLOAK_ADMIN_PASSWORD` из Vault или `.env.runtime`; realm из `infrastructure/keycloak/` |
 
 Первое обращение к API: получить токен в Keycloak (direct access grant) и
 передать его заголовком `Authorization: Bearer <token>`:
@@ -133,7 +135,7 @@ IDE-сборкой. Файл коммитится в git и хранит тол�
 make dev-run        # Vault + инфраструктура + наблюдаемость в фоне (один раз)
 # Debug в IDEA (конфиг RealHelpDeskApplication, профили dev,host);
 # либо CLI:
-make run-local  # spring-boot:run на хосте (нужен JDK 25+)
+make run-local  # spring-boot:run на хосте (нужен JDK 25)
 ```
 
 Правка кода → перезапуск процесса (секунды, без пересборки образа); в Debug
@@ -253,9 +255,11 @@ make load-smoke  # smoke: 2 VU, 1 минута
 make load-full   # user journey: TARGET_VUS=10 DURATION=5m POOL_SIZE=8 (env)
 ```
 
-Обе цели сначала поднимают load-стек (служебная цель `.load-up`), затем гоняют
-k6. Пул пользователей сидируется через Keycloak Admin API (master realm,
-`admin-cli`), прогон идёт с `TRUST_PROXY_HEADERS=true` — только локально.
+Обе цели сначала поднимают load-стек (инфраструктура и k6, служебная цель
+`.load-up`), затем гоняют k6. Пул пользователей сидируется через Keycloak Admin
+API (master realm, `admin-cli`). Приложение нужно заранее запустить с
+`TRUST_PROXY_HEADERS=true` (`TRUST_PROXY_HEADERS=true make run-local`) — только
+локально; load-цели приложение не запускают.
 Скрипты и сценарии — `scripts/load/`. Устройство пула пользователей, пороги k6
 и параметры — в [`testing.md`](testing.md#нагрузочное-тестирование-k6).
 

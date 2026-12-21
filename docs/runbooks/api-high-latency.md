@@ -19,7 +19,7 @@
 3. **JVM**: heap/GC — если GC-паузы подскочили, латентность пойдёт по всем uri.
 4. **Трейсы** (`curl -s -G localhost:3200/api/search --data-urlencode 'q={ duration > 500ms }' --data-urlencode "start=$(( $(date +%s) - 3600 ))" --data-urlencode "end=$(date +%s)" --data-urlencode 'limit=20'` —
    окно `start`/`end` обязательно): медленные trace'ы — смотрите, какой спан доминирует
-   (sql, external HTTP, scheduler lock); в Grafana трейс сортируется по длительности спанов.
+   (sql, external HTTP, фоновые задачи); в ответе Tempo смотрите самый длительный спан.
 5. **Фоновые задачи**: `tasks_scheduled_execution_seconds` — @Scheduled-повторы
    оповещений могут забирать пул taskScheduler и блокировать HTTP-потоки через БД.
 

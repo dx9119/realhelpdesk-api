@@ -33,7 +33,8 @@ import lombok.RequiredArgsConstructor;
  * <p>
  * Отдельный {@link JwtAuthenticationProvider} собирается здесь явно: провайдер принимает только bearer-токены, поэтому
  * форма входа и Basic-аутентификация на основном порту не работают. CSRF не включается — токен клиент передаёт
- * заголовком, который браузер не подставляет сам.
+ * заголовком, который браузер не подставляет сам. Исключение — SSE-поток оповещений, которому разрешён
+ * {@code access_token} в query-параметре {@link SseBearerTokenResolver}.
  * </p>
  */
 @Configuration
@@ -66,6 +67,7 @@ public class KeycloakSecurityConfiguration {
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .bearerTokenResolver(new SseBearerTokenResolver())
                         .jwt(jwt -> jwt.decoder(jwtDecoder)
                                 .authenticationManager(new ProviderManager(List.of(jwtAuthenticationProvider)))
                                 .jwtAuthenticationConverter(keycloakAuthenticationConverter))

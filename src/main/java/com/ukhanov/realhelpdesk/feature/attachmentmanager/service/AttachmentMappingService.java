@@ -20,8 +20,8 @@ public class AttachmentMappingService {
     private final StaticProperties staticProperties;
 
     public AttachmentMappingService(AttachmentMapper attachmentMapper, StaticProperties staticProperties) {
-        this.attachmentMapper = Objects.requireNonNull(attachmentMapper, "attachmentMapper must not be null");
-        this.staticProperties = Objects.requireNonNull(staticProperties, "staticProperties must not be null");
+        this.attachmentMapper = Objects.requireNonNull(attachmentMapper, "attachmentMapper не должен быть null");
+        this.staticProperties = Objects.requireNonNull(staticProperties, "staticProperties не должен быть null");
     }
 
     public AttachmentModel toEntity(CreateAttachmentParam param) {

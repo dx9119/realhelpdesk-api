@@ -42,6 +42,10 @@ OpenAPI такие вещи выразить не может:
 Эндпоинтов `/auth/*` и `/users/password-resets` в API нет — вход, регистрацию
 и пароли обслуживает Keycloak (см. [`authentication.md`](authentication.md)).
 
+Исключение — `GET /notifications/stream`: браузерный `EventSource` не умеет
+передавать заголовок, поэтому для него допускается `access_token` в
+query-параметре. На остальных эндпоинтах токен принимается только в заголовке.
+
 ## Служебные
 
 | Метод и путь | Назначение |
@@ -192,17 +196,21 @@ sizeBytes, uploadedById, uploadedByFullName, createdAt, downloadUrl`.
 |---|---|---|
 | `GET /notifications` | `page, size, sortBy, order, unreadOnly` | Список оповещений |
 | `GET /notifications/unread-count` | — | Счётчик непрочитанных `{ count }`, `Cache-Control: no-store` |
-| `GET /notifications/stream` | `afterId, size` | **SSE-канал**: `text/event-stream`, события `event: notification`; `Cache-Control: no-store` |
+| `GET /notifications/stream` | `afterId, size`, `access_token` для EventSource | **SSE-канал**: `text/event-stream`, события `event: notification`; `Cache-Control: no-store` |
 | `GET /notifications/wait` | `afterId, timeoutSec, size` | Long polling (фолбэк; лимит `notifications-wait`, `no-store`) |
 | `PUT /notifications/{id}/read` | — | Прочитано (гасит группу повторов) → `204` |
 | `PUT /notifications/read-all` | — | Прочитать всё → `204` |
 | `GET /notifications/preferences` | — | Включённые события и повторы |
 | `PUT /notifications/preferences` | `{ events, repeatEnabled, repeatIntervalMinutes }` | Настройка событий/повтора → `200` + ресурс |
 
-Клиент предпочитает SSE: `new EventSource('/api/v1/notifications/stream?afterId=…', { withCredentials: true })`.
-Один канал вместо висящего запроса каждые 25 секунд; лимит на IP при нескольких
-вкладках перестаёт мешать. `wait` возвращает страницу оповещений новее `afterId`
-либо пустую по таймауту (по умолчанию 25 c, максимум 30).
+Клиент предпочитает SSE: `new EventSource('/api/v1/notifications/stream?afterId=…&access_token=…')`.
+Заголовок `Authorization` браузерный `EventSource` не передаёт, поэтому для
+`/stream` допускается `access_token` в query; `withCredentials` не нужен — cookie
+не используются. Токен живёт ограниченное время: если срок истёк, пересоздайте
+`EventSource` с актуальным токеном. Один канал вместо висящего запроса каждые
+25 секунд; лимит на IP при нескольких вкладках перестаёт мешать. `wait` возвращает
+страницу оповещений новее `afterId` либо пустую по таймауту (по умолчанию 25 c,
+максимум 30).
 
 Получатели — владелец портала и участники (`allowedUserIds`); автор действия
 уведомление о своём действии не получает. `NEW_TICKET` и `NEW_MESSAGE`
@@ -314,4 +322,3 @@ AI_LIMIT_REACHED, AI_KEY_CLEARED, NONE`. В `NotificationPublisher.SUPPORTED_EVE
   AI-сообщение в заявке (`MessageResponse.senderType=AI`).
 - При передаче владения порталом ключ очищается, `apiKeySet=false`, новый
   владелец получает `AI_KEY_CLEARED`; остальные настройки и история переходят.
-

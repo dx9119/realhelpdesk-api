@@ -127,7 +127,7 @@ class PortalDomainServiceTest {
 
         // given / when / then
         assertThatThrownBy(() -> service.getPortalById(null)).isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("portalId must not be null");
+                .hasMessageContaining("portalId не должен быть null");
     }
 
     // ────────────────────────────────────────────────

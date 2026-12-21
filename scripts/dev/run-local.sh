@@ -3,8 +3,8 @@
 #
 # Предпосылка: make dev-run — postgres/minio/smtp/keycloak подняты, порты
 # 5432/9000/25/8180 проброшены на 127.0.0.1 (docker-compose.override.yaml).
-# Если стек не поднят, профиль host поднимет его сам при старте
-# (spring-boot-docker-compose, start-only).
+# Автозапуска compose нет: spring-boot-docker-compose выключен профилем dev,
+# поэтому стек должен быть поднят заранее.
 #
 # Токены выпускает Keycloak: профиль приложения один — dev, к нему всегда
 # добавляется host (loopback-адреса инфры из application-host.properties).

@@ -8,8 +8,10 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// Капча работает в обоих профилях: в keycloak-режиме остаются публичные write-эндпоинты
-// (например, выдача подтверждения на почту), защищённые тем же captcha-токеном.
+import com.ukhanov.realhelpdesk.core.security.captcha.service.UsedTokenStore;
+
+// Капча работает во всех профилях: выдача кода подтверждения на почту остаётся публичным
+// write-эндпоинтом, защищённым captcha-токеном.
 @Configuration
 public class CaptchaConfig {
 
@@ -18,7 +20,7 @@ public class CaptchaConfig {
 
     /**
      * Ключ подписи challenge и токенов капчи. Падает на старте с понятной ошибкой, если секрет не задан или короче 32
-     * байт — как {@code JwtConfig} для JWT-секрета.
+     * байт.
      */
     @Bean
     public SecretKey captchaSecretKey(CaptchaProperties captchaProperties) {
@@ -33,5 +35,10 @@ public class CaptchaConfig {
                             + bytes.length);
         }
         return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    @Bean
+    public UsedTokenStore usedTokenStore(CaptchaProperties captchaProperties) {
+        return new UsedTokenStore(captchaProperties);
     }
 }

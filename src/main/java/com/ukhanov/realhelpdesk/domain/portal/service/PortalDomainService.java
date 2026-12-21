@@ -42,7 +42,7 @@ public class PortalDomainService {
      * после закрытия транзакции LAZY-коллекция на detached-сущности не догрузится.
      */
     public PortalModel getPortalById(Long portalId) throws PortalException {
-        Objects.requireNonNull(portalId, "portalId must not be null");
+        Objects.requireNonNull(portalId, "portalId не должен быть null");
         logger.debug("Получен портал ID: {}", portalId);
         return portalRepository.findWithAccessById(portalId)
                 .orElseThrow(() -> PortalException.notFound("Портал с ID " + portalId + " не найден"));

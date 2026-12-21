@@ -12,10 +12,11 @@
 | spring-boot-starter-oauth2-resource-server | 4.1.1 | Проверка подписи JWT и извлечение ролей (в т.ч. Keycloak / JWK) |
 | spring-boot-starter-validation | 4.1.1 | Валидация DTO и параметров (Bean Validation) |
 | spring-boot-starter-mail | 4.1.1 | Отправка email (верификация, восстановление пароля, уведомления) |
+| spring-boot-starter-thymeleaf | 4.1.1 | HTML-шаблоны писем (`templates/mail`) |
 | spring-boot-starter-liquibase | 4.1.1 | Применение миграций схемы при старте приложения |
 | spring-boot-starter-actuator | 4.1.1 | `/actuator/health` (liveness/readiness), `/actuator/prometheus` |
 | spring-boot-starter-opentelemetry | 4.1.1 | Распределённая трассировка, экспорт трейсов по OTLP |
-| spring-boot-docker-compose | 4.1.1 | Dev: поднимает/подхватывает инфру при запуске с хоста (`optional`) |
+| spring-boot-docker-compose | 4.1.1 | Модуль в classpath (`optional`), но выключен профилем `dev`; инфраструктуру поднимает `make dev-run` |
 
 ### Данные
 
@@ -38,6 +39,7 @@
 |---|---|---|
 | Spring Security | 7.1.1 | Фильтры запросов, методная безопасность, авторизация по ролям |
 | Keycloak | 26.6 (image) | Внешний OAuth2 / OIDC-провайдер; в dev поднимается compose (профиль `local-tools`) |
+| Spring Cloud Vault Config | 5.0.4 | Чтение секретов из Vault KV v2 при старте приложения |
 | JJWT (api / impl / jackson) | 0.13.0 | Подпись и проверка токенов капчи (`CaptchaTokenService`); `jjwt-jackson` — сериализация claims через Jackson 2 (Jackson 3-модуля у JJWT нет) |
 | Nimbus JOSE+JWT | 10.9.1 | JOSE/JWT для Spring Security OAuth2 |
 | BouncyCastle | 1.85 | Крипто-провайдер; поднят с транзитивного 1.81 (CVE, требование trivy) |
@@ -60,6 +62,7 @@
 | pgsty/silo | `RELEASE.2026-09-16T00-00-00Z` (image, сервис `minio`) | S3-совместимое объектное хранилище вложений |
 | Spring Mail / Jakarta Mail API | 4.1.1 / 2.1.5 | Отправка email через SMTP |
 | Angus Mail / Angus Activation | 2.0.5 / 2.0.2 | Рантайм-реализация Jakarta Mail |
+| Thymeleaf | 3.1.5.RELEASE | Шаблонизатор HTML-писем |
 | SMTP4Dev | 3.15.0 (image) | Локальный SMTP с UI для проверки писем при разработке |
 
 ### Наблюдаемость
@@ -115,7 +118,7 @@
 |---|---|---|
 | maven-compiler-plugin | с BOM Boot 4.1.1 | Компиляция `release=25`, annotation processors (MapStruct, Lombok, binding) |
 | maven-surefire / failsafe plugin | 3.5.4 | Unit-тесты (`*Test`) / интеграционные (`*IT`) |
-| Spotless | 2.44.5 | Единое форматирование (4 пробела, line length 140, порядок импортов) |
+| Spotless | 2.44.5 | Единое форматирование (4 пробела, line length 120, порядок импортов) |
 | maven-checkstyle-plugin + Checkstyle | 3.6.0 / 10.26.1 | Нейминг, импорты, дизайн; ошибка валит сборку на этапе `validate` |
 | SpotBugs (plugin + движок) | 4.9.6.0 / 4.9.6 | Статический анализ байткода (фаза `process-classes`, `spotbugs:check`) |
 | ArchUnit | 1.4.2 | Контракт слоёв (controller/feature/domain/core) как юнит-тест (`ArchitectureTest`) |
@@ -138,3 +141,4 @@
 | Alloy | `grafana/alloy:v1.12.2` | Сбор метрик/логов/трасс |
 | OTel Collector | `otel/opentelemetry-collector-contrib:0.162.0` | Экспорт трейсов в Tempo |
 | k6 | `grafana/k6:2.3.0` | Нагрузочное тестирование |
+| Vault | `hashicorp/vault:2.2.2` | Хранилище секретов локального стенда |

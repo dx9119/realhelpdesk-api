@@ -2,9 +2,6 @@ package com.ukhanov.realhelpdesk.core.security.captcha.service;
 
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ukhanov.realhelpdesk.core.security.captcha.config.CaptchaProperties;
@@ -20,7 +17,6 @@ import com.ukhanov.realhelpdesk.core.security.captcha.config.CaptchaProperties;
  * открывает replay.
  * </p>
  */
-@Component
 public class UsedTokenStore {
 
     static final int MAX_ENTRIES = 50_000;
@@ -28,7 +24,6 @@ public class UsedTokenStore {
 
     private final Cache<String, Boolean> used;
 
-    @Autowired
     public UsedTokenStore(CaptchaProperties properties) {
         this(Math.max(properties.getChallengeTtlSeconds(), properties.getTokenTtlSeconds()) + EXPIRE_MARGIN_SECONDS);
     }

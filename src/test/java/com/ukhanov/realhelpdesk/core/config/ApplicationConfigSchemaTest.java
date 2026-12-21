@@ -113,9 +113,9 @@ class ApplicationConfigSchemaTest {
 
     /**
      * Переменные без дефолта, которые объявляет не шаблон {@code .env}, а механизм запуска.
-     * {@code SPRING_PROFILES_ACTIVE} задаёт {@code scripts/dev/run-local.sh} (контур из {@code RUN_PROFILES} плюс
-     * {@code host}) и run-конфигурация IDEA: в {@code infrastructure/.env} его быть не должно — загрузка файла
-     * выполняется после и перезаписала бы контур, выбранный make-целью.
+     * {@code SPRING_PROFILES_ACTIVE} задаёт {@code scripts/dev/run-local.sh} (после загрузки .env принудительно
+     * выставляет {@code dev,host}) и run-конфигурация IDEA. В {@code .env.dev.example} ключа быть не должно: он не
+     * входит в schema и всё равно перезаписывается механизмом запуска.
      */
     private static final Set<String> RUNTIME_SET_VARIABLES = Set.of("SPRING_PROFILES_ACTIVE");
 

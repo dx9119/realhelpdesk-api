@@ -46,7 +46,7 @@ public class MailHealthIndicator implements HealthIndicator {
     private volatile Instant checkedAt;
 
     public MailHealthIndicator(JavaMailSender mailSender) {
-        this.mailSender = Objects.requireNonNull(mailSender, "mailSender must not be null");
+        this.mailSender = Objects.requireNonNull(mailSender, "mailSender не должен быть null");
     }
 
     @Override

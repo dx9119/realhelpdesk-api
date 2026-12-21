@@ -11,6 +11,10 @@ In-app оповещения доходят по двум каналам, у об
 
 Клиент держит одно долгоживущее соединение через `EventSource`:
 
+- браузерный `EventSource` не умеет передавать `Authorization`, поэтому токен
+  передаётся в query-параметре `access_token` (только для `/stream`); это
+  значение может попасть в логи прокси, поэтому для остальных запросов
+  используйте заголовок;
 - первым пакетом идёт комментарий `: connected` — клиент и прокси сразу
   видят, что поток живой; без него заголовки уходят только с первым
   оповещением и запрос выглядит висящим;
@@ -19,7 +23,8 @@ In-app оповещения доходят по двум каналам, у об
   порядке возрастания id; дальше — только новое, повторных выдач нет:
   курсор ведёт подписка и растёт с каждым отправленным оповещением;
 - канал живёт 30 минут, дальше `EventSource` переподключается сам; разрыв,
-  таймаут и ошибка снимают подписку из реестра ожидающих.
+  таймаут и ошибка снимают подписку из реестра ожидающих. Если срок
+  `access_token` истёк, пересоздайте `EventSource` с новым токеном.
 
 ## Фолбэк — long polling
 
@@ -145,8 +150,9 @@ emailDeliveryService.sendEmail(
 
 `NotificationManageServiceTest` (SSE и общий wake с long polling),
 `NotificationWaitRegistryTest` (реестр), `NotificationControllerTest`
-(контракт `/stream`), `NotificationPublisherTest` (пробуждение после
-коммита), `NotificationRepeatServiceTest` (доставка повторов),
+(контракт `/stream`), `SseBearerTokenResolverTest` (access_token в query только
+для GET `/stream`), `NotificationPublisherTest` (пробуждение после коммита),
+`NotificationRepeatServiceTest` (доставка повторов),
 `make e2e-notifications-kc` (SSE и long polling по HTTP).
 
 Письма: `EmailTemplateIdTest`, `EmailTemplateGuardTest`,

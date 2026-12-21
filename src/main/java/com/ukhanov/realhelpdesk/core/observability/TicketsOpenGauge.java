@@ -42,8 +42,8 @@ public class TicketsOpenGauge {
     private final TicketRepository ticketRepository;
 
     public TicketsOpenGauge(TicketRepository ticketRepository, MeterRegistry meterRegistry) {
-        this.ticketRepository = Objects.requireNonNull(ticketRepository, "ticketRepository must not be null");
-        Objects.requireNonNull(meterRegistry, "meterRegistry must not be null");
+        this.ticketRepository = Objects.requireNonNull(ticketRepository, "ticketRepository не должен быть null");
+        Objects.requireNonNull(meterRegistry, "meterRegistry не должен быть null");
 
         for (TicketStatus status : OPEN_STATUSES) {
             AtomicLong count = new AtomicLong();

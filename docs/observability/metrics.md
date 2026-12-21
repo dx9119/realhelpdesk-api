@@ -1,7 +1,6 @@
 # Бизнес-метрики RealHelpDesk
 
-Бизнес-метрики заявок, вложений и писем. Источник: `BusinessMetrics` и `TicketsOpenGauge` в `core/observability`. Все series при экспорте получают
-общие теги `application`, `env`, `instance` из `management.metrics.tags`.
+Бизнес-метрики заявок, вложений и писем. Источник: `BusinessMetrics` и `TicketsOpenGauge` в `core/observability`. Общие теги `application` и `env` заданы в `management.metrics.tags`, `instance` добавляет скрейп Alloy.
 
 ## Таблица метрик
 
@@ -42,7 +41,7 @@ PrometheusNaming срезает суффикс `.created` — OpenMetrics рез
 - Группа `content_type` — часть MIME-типа до `/` из конечного списка `image`, `text`, `application`, `video`, `audio`; всё остальное (включая
   null и `application/octet-stream`-подобные исключения без `/`) — `other`. Имя файла в теги не попадает.
 - Email, userId, ticketId, recipient, полный URL и тексты ошибок в теги не попадают — это проверяет и регрессия
-  `HttpObservabilityIT.prohibitedTagsAreAbsent`.
+  `HttpObservabilityIT.meters_afterRequests_haveNoHighCardinalityTags`.
 
 ## Семантика и принятые решения
 

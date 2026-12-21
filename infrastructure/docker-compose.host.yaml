@@ -3,7 +3,7 @@
 # порты БД/MinIO живут в docker-compose.override.yaml — поэтому здесь они
 # собираются через top-level include (compose v2.20+).
 #
-# Итог для модуля: docker compose up поднимает infra+local-tools (профили задаёт
+# Итог для модуля (когда он включён): docker compose up поднимает infra+local-tools (профили задаёт
 # application-host.properties) с портами на 127.0.0.1; жизненный цикл — start-only,
 # стек не останавливается вместе с приложением. Если инфраструктура уже поднята make dev-run,
 # up становится no-op, а service connection'ы привязываются к запущенным контейнерам.

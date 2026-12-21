@@ -20,7 +20,7 @@ public class MessageDomainService {
     private final MessageRepository messageRepository;
 
     public MessageDomainService(MessageRepository messageRepository) {
-        this.messageRepository = Objects.requireNonNull(messageRepository, "messageRepository must not be null");
+        this.messageRepository = Objects.requireNonNull(messageRepository, "messageRepository не должен быть null");
     }
 
     @Transactional

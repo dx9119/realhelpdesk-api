@@ -59,7 +59,7 @@ Output Language (Docs, Javadoc, Comments, Swagger, Configs): **Russian ONLY**. T
 
 
 ## 4. Reference Facts (Verify only; do NOT dump unless relevant to section)
-- **Build:** Strictly JDK 25 (`-Werror` fails build on warnings). Profile `host` auto-starts infra via `spring-boot-docker-compose`.
+- **Build:** Strictly JDK 25 (`-Werror` fails build on warnings). Профиль `host` задаёт loopback-адреса; инфраструктуру поднимает `make dev-run` (`spring-boot-docker-compose` выключен профилем `dev`).
 
 - **Storage & Cache:** Ticket files in MinIO, metadata in Postgres. Captcha IDs in Caffeine cache (TTL + max size).
 

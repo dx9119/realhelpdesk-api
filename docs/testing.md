@@ -317,9 +317,10 @@ Bearer-токен, но покрыта юнит-тестами `PortalOwnerTrans
 последовательных запросов. Цель `make e2e-ratelimit` остаётся для ручного
 прогона после изменений в рейт-лимитах (см. [`rate-limits.md`](rate-limits.md)).
 
-Скрипты создают тестовых пользователей и тратят рейт-лимиты — при повторных
-прогонах может потребоваться перезапустить приложение на хосте
-(`Ctrl+C` + `make run-local`).
+E2E-скрипты используют заранее заведённых пользователей Keycloak и тратят
+рейт-лимиты. Make-цели сбрасывают лимиты через dev-эндпоинт, поэтому перезапуск
+приложения обычно не нужен; при ручном запуске скрипта без make-цели сброс не
+выполняется.
 
 ## Нагрузочное тестирование (k6)
 
@@ -334,23 +335,26 @@ Bearer-токен, но покрыта юнит-тестами `PortalOwnerTrans
 | `make load-full` | Полный прогон: поднимает load-стек, сидит пул пользователей и гоняет journey (10 VU, 5 минут) |
 | `make load-smoke` | Короткий smoke: 2 VU, 1 минута |
 
-Параметры: `TARGET_VUS`, `DURATION`, `POOL_SIZE` (≤10), `THINK_TIME`,
+Параметры: `TARGET_VUS`, `DURATION`, `POOL_SIZE` (по умолчанию 8), `THINK_TIME`,
 `WAIT_TIMEOUT_SEC` — через окружение, например `TARGET_VUS=30 DURATION=15m make load-full`.
-`RESET_LIMITS=1` — перезапустить app перед прогоном (обнуляет in-memory
-счётчики рейт-лимитов, если предыдущий прогон исчерпал окно логина 10/300с).
+`RESET_LIMITS=1` — сбросить in-memory счётчики рейт-лимитов через
+`POST /api/v1/dev/ratelimit-reset` перед прогоном (приложение должно быть
+запущено с профилем `dev`).
 
 ### Как устроено
 
-- **Пул пользователей** — пул до 10 `load-pool-<RUN_ID>-pN@load.test` сидирует
-  `run.sh` через Keycloak Admin API: создаёт пользователя с паролем и
+- **Пул пользователей** — `POOL_SIZE` (по умолчанию 8) пользователей
+  `load-pool-<RUN_ID>-pN@load.test` сидирует `run.sh` через Keycloak Admin API:
+  создаёт пользователя с паролем и
   `emailVerified=true` и назначает realm-роль `ROLE_USER`, которую
   `KeycloakAuthenticationConverter` переносит в БД при первом входе. VU
   распределяют пользователей по кругу (`VU1 → p1, VU2 → p2, …`).
-- **Рейт-лимиты** — load-цели запускают приложение с `TRUST_PROXY_HEADERS=true`
-  (`scripts/dev/run-local.sh`): каждая k6-VU шлёт уникальный `X-Forwarded-For`
-  и получает свой bucket рейт-лимитов. Без этого все VU делят один
-  `127.0.0.1` и упираются в общий лимит. Включать **только локально** — за
-  таким запуском нет прокси.
+- **Рейт-лимиты** — приложение нужно запустить с `TRUST_PROXY_HEADERS=true`
+  (например, `TRUST_PROXY_HEADERS=true make run-local`): каждая k6-VU шлёт
+  уникальный `X-Forwarded-For` и получает свой bucket рейт-лимитов. Load-цели
+  поднимают только инфраструктуру и k6, приложение не перезапускают. Без флага
+  все VU делят один `127.0.0.1` и упираются в общий лимит. Включать **только
+  локально** — за таким запуском нет прокси.
 - **Совместимость с наблюдаемостью** — трейсы из load-прогона уходят в Tempo
   автоматически: dev-профиль по умолчанию шлёт OTLP на `localhost:4318/v1/traces`
   (`application-dev.properties`). Приложение при этом запускают на хосте
@@ -373,6 +377,7 @@ Bearer-токен, но покрыта юнит-тестами `PortalOwnerTrans
 |---|---|
 | `http_req_failed` | <1% |
 | `checks` | >99% |
-| `http_req_duration{search}` p95 | <500ms |
-| `http_req_duration{ticket_create}` p95 | <1200ms |
-| `http_req_duration{notifications_wait}` p95 | <6s (long-poll 4s) |
+| `http_req_duration` p95 | <5s |
+| `http_req_duration{endpoint:search}` p95 | <500ms |
+| `http_req_duration{endpoint:ticket_create}` p95 | <1200ms |
+| `http_req_duration{endpoint:notifications_wait}` p95 | <6s (long-poll 3s по умолчанию) |

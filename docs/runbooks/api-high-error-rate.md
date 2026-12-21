@@ -19,7 +19,8 @@
    окно `start`/`end` обязательно, без него Tempo ищет только в живом ingester):
    спаны с `status = error` — видно, на каком слое (repository/service/http) падает запрос.
 4. **Зависимости**: `jdbc_connections_active` (БД), health-группа `/actuator/health/smtp`
-   (почта), `/actuator/health/minio` (хранилище). Логи Alloy: таймауты connect.
+   (почта), `/actuator/health/minio` (хранилище). Логи приложения — в stdout процесса запуска
+   (`make run-local`).
 5. **Корреляция**: если ошибки совпали с деплоем/перезапуском — почти наверняка регрессия.
 
 ## Митигация

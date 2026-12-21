@@ -19,8 +19,8 @@
 // пользователи — email в Keycloak уже подтверждён.
 //
 // Рейт-лимиты: каждый запрос несёт уникальный X-Forwarded-For по номеру VU,
-// поэтому у каждой VU свой bucket лимита. Это работает только когда стек
-// поднят с load-оверлеем (TRUST_PROXY_HEADERS=true): make load-full / make load-smoke.
+// поэтому у каждой VU свой bucket лимита. Это работает только когда приложение
+// запущено с TRUST_PROXY_HEADERS=true (TRUST_PROXY_HEADERS=true make run-local).
 // Без него все VU делят 127.0.0.1.
 //
 // Параметры через окружение: TARGET_VUS, DURATION, POOL_SIZE, THINK_TIME,

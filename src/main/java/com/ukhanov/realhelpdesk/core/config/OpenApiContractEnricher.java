@@ -47,7 +47,7 @@ public class OpenApiContractEnricher implements OpenApiCustomizer {
     private final ObjectMapper objectMapper;
 
     public OpenApiContractEnricher(ObjectMapper objectMapper) {
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper не должен быть null");
         this.contract = loadContract();
     }
 

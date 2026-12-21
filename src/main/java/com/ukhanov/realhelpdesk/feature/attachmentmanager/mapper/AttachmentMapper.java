@@ -44,7 +44,7 @@ public interface AttachmentMapper {
     }
 
     default String downloadUrl(StaticProperties staticProperties, Long portalId, Long ticketId, Long attachmentId) {
-        Objects.requireNonNull(staticProperties, "staticProperties");
+        Objects.requireNonNull(staticProperties, "staticProperties не должен быть null");
         String path = "/api/v1/portals/" + portalId + "/tickets/" + ticketId + "/attachments/" + attachmentId;
         String baseUrl = staticProperties.getBaseUrl();
         return baseUrl != null ? baseUrl + path : path;
