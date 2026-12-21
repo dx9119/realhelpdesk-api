@@ -14,7 +14,7 @@
 | `make test` | Юнит-тесты и срезы (`@DataJpaTest` на H2) |
 | `make verify` | То же + интеграционные `*IT` (failsafe, GreenMail) |
 | `make check-code-style` | Проверки стиля (`spotless:check`, `checkstyle`) |
-| `make check-ci-all` | CI-проверки локально: gitleaks (секреты в дереве и истории) |
+| `make check-ci-all` | CI-проверки локально: gitleaks + `spotless:check checkstyle:check verify` |
 | `./mvnw spotless:apply` | Форматирование кода |
 | `./mvnw -q test-compile` | Компиляция main и test (через `validate`: spotless + checkstyle) |
 | `make dev-openapi` | Снять OpenAPI-спеку с запущенного приложения в `openapi.json` |
@@ -276,6 +276,7 @@ class EmailLogRepositoryIT extends AbstractIntegrationTest {
 `make check-ci-all` повторяет CI-джобы (обязательна перед коммитом, см. `AGENTS.md`):
 
 1. **gitleaks** — секреты в дереве и истории коммитов.
+2. **Maven** — `spotless:check checkstyle:check verify` (стиль, юнит- и интеграционные тесты).
 
 ## E2E-сценарии
 

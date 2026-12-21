@@ -18,7 +18,8 @@
 2. **Причина провала**: `sum by (reason) (rate(captcha_verification_total[5m]))`
    — `pow_failed`/`wrong_answer` — боты или сломанный виджет,
    `expired`/`replayed` — клиент не укладывается в TTL или дублирует solve.
-3. **Логи** (без ПДн — email в логи не пишем): `{...="app"} |= "captcha" |= "WARN"`.
+3. **Логи** (stdout процесса: `make run-local 2>&1 | tee app.log`; без ПДн — email в логи не пишем):
+   `grep -E "WARN.*captcha|captcha.*WARN" app.log | tail -50`.
 4. **Keycloak** (если подозрение на перебор паролей): события входа и
    `login_failures` в метриках Keycloak — приложение их не считает.
 

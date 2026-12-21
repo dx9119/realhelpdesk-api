@@ -46,7 +46,7 @@ Service RED, бизнес, JVM, БД и фон — метрики там же, �
 
 Правила — `mimir/rules/anonymous/realhelpdesk.yml` (Prometheus-формат, монтируется ruler'у Mimir
 read-only; раскладка local store `<dir>/<tenant>/<файл>`, tenant = `anonymous`). 9 алертов в 6 группах
-(api, database, jvm, availability, security); каждому —
+(api, database, jvm, availability, mail, security); каждому —
 severity/summary/description/runbook_url. Runbooks: `docs/runbooks/*.md`. SLO: `docs/observability/slo.md`.
 
 | Алерт | Порог | Runbook |

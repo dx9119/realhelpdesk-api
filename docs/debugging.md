@@ -73,4 +73,4 @@ Gitleaks может находить «секреты» в публичных д
 | `make check-code-style` | spotless + checkstyle (без тестов) |
 | `./mvnw -q test-compile` | validate (checkstyle/spotless) + компиляция main/test |
 | `make verify` | все тесты + IT + jacoco + checkstyle |
-| `make check-ci-all` | gitleaks: секреты в дереве и истории коммитов |
+| `make check-ci-all` | gitleaks + `spotless:check checkstyle:check verify` (все CI-проверки) |

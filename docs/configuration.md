@@ -4,8 +4,7 @@
 `${VAR:default}`: несекретные настройки (пороги рейт-лимитов, таймауты SMTP,
 капча, ключи наблюдаемости) уже имеют значения в коде. Без дефолта остались
 только обязательные переменные: секреты (`DB_PASSWORD`,
-`CAPTCHA_HMAC_SECRET`, `MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`,
-`MAIL_PASSWORD`, `AXELIX_JWT_SIGNING_KEY`) и специфичные для среды хосты/URL (`MAIL_HOST`,
+`CAPTCHA_HMAC_SECRET`, `MINIO_ROOT_USER/PASSWORD`, `METRICS_PASSWORD`) и специфичные для среды хосты/URL (`MAIL_HOST`,
 `CORS_ALLOWED_ORIGINS`, `DB_URL`, `MINIO_ENDPOINT`, `KC_JWK_SET_URI`,
 `KC_ISSUER_URI`, `FRONT_DOMAIN`, `MAIL_FROM/NOTIFY`, `STATIC_BASE_URL`,
 `APP_NAME`). Если такая переменная не задана, приложение не стартует и
@@ -139,9 +138,11 @@ make run-local          # SPRING_PROFILES_ACTIVE=dev,host
 | `dev` | `application-dev.properties` | Локальная отладка: DEBUG по приложению, SQL-логи Hibernate без значений параметров, статистика Hibernate, экспорт трейсов в Tempo (`localhost:4318`) |
 | `host` | `application-host.properties` | Запуск на хосте поверх `dev` (IDEA/CLI): loopback-адреса БД/MinIO/почты, spring-boot-docker-compose |
 
-Ключи Keycloak (`KC_JWK_SET_URI`, `KC_ISSUER_URI`, `KC_HOSTNAME`) живут в
+Ключи Keycloak (`KC_JWK_SET_URI`, `KC_ISSUER_URI`) живут в
 `application.properties` и действуют во всех профилях: внешний выпуск
 токенов — единственный контур (см. [`authentication.md`](authentication.md)).
+`KC_HOSTNAME` приложение не читает — он используется контейнером Keycloak
+(`infrastructure/docker-compose.yaml`) и run-конфигом IDEA.
 
 Профиль `host` — надстройка над `dev`, не самостоятельный профиль.
 Всегда используется как `dev,host` (IDEA, `make run-local`,

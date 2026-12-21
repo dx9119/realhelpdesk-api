@@ -165,7 +165,9 @@ ticketStatus, ticketAccessStatus, createdAt, version`.
 | `GET .../messages` | — | `ItemsResponse<MessageResponse>` — сообщения заявки, по возрастанию `id` |
 | `GET .../messages/{messageId}` | — | Одно сообщение (чужой заявки — `404`) |
 
-`MessageResponse`: `id, messageText, authorId, authorFullName, ticketId, createdAt`.
+`MessageResponse`: `id, messageText, authorId, authorFullName, senderType,
+aiGenerated, aiAssistantName, ticketId, createdAt`. Для сообщений ИИ-ассистента
+`authorId` не заполняется, имя агента — в `aiAssistantName`.
 
 ## Вложения (`/portals/{portalId}/tickets/{ticketId}/attachments`)
 
@@ -208,7 +210,11 @@ sizeBytes, uploadedById, uploadedByFullName, createdAt, downloadUrl`.
 
 `NotificationEvent`: `NEW_TICKET, NEW_MESSAGE, NEW_SYSTEM_MESSAGE,
 NEW_TICKET_OR_MESSAGE, NEW_PORTAL, CHANGE_TICKET, RECOVERY_PASSWORD,
-TICKET_DELETED, PORTAL_DELETED, PORTAL_TRANSFER_*, NONE`.
+TICKET_DELETED, PORTAL_DELETED, PORTAL_TRANSFER_*, AI_ANALYSIS_READY,
+AI_REPLY_SUGGESTED, AI_CONDITION_TRIGGERED, AI_AUTO_REPLY_SENT, AI_ERROR,
+AI_LIMIT_REACHED, AI_KEY_CLEARED, NONE`. В `NotificationPublisher.SUPPORTED_EVENTS`
+входят только события in-app оповещений; ИИ-события — отдельный каталог
+`AiNotificationEvents.ALL` (см. [`notifications.md`](notifications.md)).
 
 ## Категории базы знаний (`/knowledgebase/categories`)
 
@@ -292,9 +298,11 @@ TICKET_DELETED, PORTAL_DELETED, PORTAL_TRANSFER_*, NONE`.
 
 Соглашения:
 
-- Промты и ключ необязательны при включении; обязательны провайдер (`baseUrl`,
-  `model`), ключ, область знаний и лимиты. Ключ хранится в Vault, в БД —
-  только флаг `apiKeySet`.
+- Промты необязательны при включении; обязательны `displayName`, провайдер
+  (`baseUrl`, `model`, `temperature`, `maxTokens`, `timeoutSeconds`), ключ
+  (`apiKeySet`), `replyMode`, область и глубина анализа (`ticketScope`,
+  `ticketsFrom` при `FROM_DATE`), лимиты знаний и запросов. Ключ хранится в
+  Vault, в БД — только флаг `apiKeySet`.
 - Режим ответов: `DRAFT_ONLY` — черновик ждёт подтверждения; `AUTO_SEND` —
   сгенерированный ответ публикуется в заявке как сообщение с `senderType=AI`.
 - Анализ пропускает удалённые заявки и заявки вне области (`ticketScope`,

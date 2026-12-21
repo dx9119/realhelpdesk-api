@@ -157,7 +157,7 @@ Keycloak работает в любом запуске: `KC_JWK_SET_URI` из `.
 
 ## 3. CI (GitHub Actions)
 
-Запускается на push в main и PR. Приложение нигде не контейнеризуется: в CI,
+Запускается на push в main, на теги `v*` и PR. Приложение нигде не контейнеризуется: в CI,
 как и локально, оно стартует на хосте через `spring-boot:run`, в Docker
 поднимается только инфраструктура.
 
@@ -184,7 +184,7 @@ job: e2e — инфраструктура в compose, приложение на 
 make test             # юнит-тесты (surefire; H2 для слоя репозиториев, быстро)
 make verify           # юнит + интеграционные *IT (failsafe; Testcontainers PostgreSQL 18)
 make check-code-style # spotless:check + checkstyle:check
-make check-ci-all     # CI-проверки локально: gitleaks
+make check-ci-all     # CI-проверки локально: gitleaks + spotless/checkstyle/verify
 ```
 
 Форматирование и компиляция — goals Maven, отдельных целей нет
@@ -307,6 +307,17 @@ make dev-openapi-types  # TypeScript-типы → web/src/api/schema.d.ts (ну�
 | Скрипт | Назначение | Вызывается из |
 |---|---|---|
 | `run-local.sh` | CLI-эквивалент run-конфига IDEA (§2.3): подгружает `.env`, переводит адреса на loopback и запускает `spring-boot:run` против dockerized-инфры | `make run-local` |
+| `load-env.sh` | Загружает `infrastructure/.env` и `.env.vault`, снимает секреты из окружения, переводит адреса инфраструктуры на loopback | `run-local.sh`, e2e- и load-скрипты |
+| `dotenv.sh` | Функции построчного чтения `KEY=VALUE`-файлов (`load_dotenv_file`, `load_dotenv_if_exists`) | `source` из `load-env.sh`, vault-скриптов, `run.sh`, `e2e-credentials.sh` |
+| `psql.sh` | `psql` к postgres из compose-стека: `scripts/dev/psql.sh "<sql>"` | e2e-скрипты |
+| `portal-cleanup.sh` | Удаление артефактов прошлых e2e-прогонов (порталы по префиксу) | `source` из e2e-скриптов |
+
+### `scripts/docker/` — env и образ
+
+| Скрипт | Назначение | Вызывается из |
+|---|---|---|
+| `init-secrets.sh` | Создаёт `infrastructure/.env` из `infrastructure/.env.dev.example`, существующий файл не меняет | `make env` |
+| `entrypoint.sh` | Точка входа контейнерного образа | `Dockerfile` (`ENTRYPOINT`) |
 
 ### `scripts/load/` — нагрузочное тестирование (k6)
 
@@ -327,6 +338,8 @@ make dev-openapi-types  # TypeScript-типы → web/src/api/schema.d.ts (ну�
 | `e2e-keycloak.sh` | вход через Keycloak: realm, direct access grant, синхронизацию ролей, блокировку |
 | `e2e-portal-access-kc.sh` | порталы через Bearer-токен Keycloak (CRUD) |
 | `e2e-notifications-kc.sh` | уведомления через Bearer-токен Keycloak |
+| `e2e-knowledgebase-kc.sh` | база знаний через Bearer-токен Keycloak (CRUD, поиск, права) |
+| `e2e-ai-assistant-kc.sh` | ИИ-ассистент через Keycloak и реального OpenAI-совместимого провайдера; в `e2e-all` не входит |
 | `e2e-ratelimit.sh` | бакеты рейт-лимитов, `429` и `Retry-After`; в `e2e-all` не входит — логика покрыта `RateLimitServiceTest` |
 | `e2e-credentials.sh` | Не сценарий: общий источник кредов тестовых пользователей — читает `KC_DEV_*` из `infrastructure/.env.runtime`, явные `USER_PASS`/`OPER_PASS` приоритетнее | `source` из `e2e-*.sh` |
 

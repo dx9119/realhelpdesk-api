@@ -14,7 +14,7 @@
 mvn spotless:apply    # применить форматирование
 mvn spotless:check    # проверить форматирование
 mvn checkstyle:check  # проверить правила стиля
-mvn validate          # обе проверки + компиляция (запускаются и на mvn test/package)
+mvn validate          # обе проверки (запускаются и на mvn test/package); компиляция — фаза compile
 ```
 
 Конфиги подключены к фазе `validate` — сборка падает при нарушении стиля.
@@ -101,9 +101,9 @@ import static ...;               // static — всегда в конце
 
 ## Исключения
 
-- Одно checked-исключение `*Exception extends Exception` на подсистему, конструкторы `(String)` и `(String, Throwable)`.
-- Проброс через `throws` до контроллера, ловится `@ControllerAdvice`-обработчиком (`*ExceptionHandler` с `@Order`).
-- Ответ обработчика: `ResponseEntity<Map<String, String>>`, русские ключи/сообщения, HTTP 409 для бизнес-ошибок.
+- База checked-исключений — `ApiException` (`extends Exception`), по подсистемам — наследники (`*Exception`); runtime-аналоги — `ApiRuntimeException`. Конструкторы — `(String)` и `(String, Throwable)`.
+- Проброс через `throws` до контроллера, ловится `@RestControllerAdvice`-обработчиком (`GlobalExceptionHandler` с `@Order`, инфраструктурный — `InfrastructureExceptionHandler`).
+- Ответ обработчика — `ResponseEntity<ProblemDetail>` (`application/problem+json`, RFC 7807): `type`, `title`, `status`, `detail`, `instance` плюс `timestamp`; ошибки валидации добавляют `errors`, провал капчи — машинный `code`.
 
 ## Логирование и комментарии
 

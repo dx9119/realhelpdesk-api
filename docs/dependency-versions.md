@@ -81,7 +81,7 @@
 | Технология | Версия | Решаемая задача |
 |---|---|---|
 | springdoc-openapi (starter webmvc ui) | 3.1.1 | OpenAPI-спека собирается из контроллеров и DTO — контракт не расходится с кодом; UI — `/swagger-ui.html`, спека — `/v3/api-docs` |
-| Swagger Core / Annotations (jakarta) | 2.2.55 | Аннотации OpenAPI 3 в коде контроллеров и DTO |
+| Swagger Core / Annotations (jakarta) | 2.2.55 / 2.2.38 | Аннотации OpenAPI 3 в коде контроллеров и DTO |
 | Swagger UI (webjar) | 5.32.14 | Интерактивный интерфейс спеки |
 
 ### Утилиты и кодогенерация
@@ -117,7 +117,7 @@
 | maven-surefire / failsafe plugin | 3.5.4 | Unit-тесты (`*Test`) / интеграционные (`*IT`) |
 | Spotless | 2.44.5 | Единое форматирование (4 пробела, line length 140, порядок импортов) |
 | maven-checkstyle-plugin + Checkstyle | 3.6.0 / 10.26.1 | Нейминг, импорты, дизайн; ошибка валит сборку на этапе `validate` |
-| SpotBugs (plugin + движок) | 4.9.6.0 / 4.9.6 | Статический анализ байткода (фаза `verify`, `spotbugs:check`) |
+| SpotBugs (plugin + движок) | 4.9.6.0 / 4.9.6 | Статический анализ байткода (фаза `process-classes`, `spotbugs:check`) |
 | ArchUnit | 1.4.2 | Контракт слоёв (controller/feature/domain/core) как юнит-тест (`ArchitectureTest`) |
 | JaCoCo | 0.8.14 | Покрытие в `mvn verify`; порог LINE ≥ 65%, BRANCH ≥ 55% |
 | liquibase-maven-plugin | 5.0.3 | Миграции без контейнера приложения (`./mvnw liquibase:update`) |
