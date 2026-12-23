@@ -315,8 +315,11 @@ E2E-цели не поднимают и не пересобирают конте
 
 Профиль включается в `@SpringBootTest` IT явно —
 `properties = "spring.profiles.active=test"`; его читают и `@DataJpaTest`-слайсы на
-Testcontainers PostgreSQL (`KnowledgeBaseRepositoryIT`). Unit-слайсы `@DataJpaTest`
-на H2 профиль не читают: там Liquibase выключён в тестовом `application.properties`,
+Testcontainers PostgreSQL (`KnowledgeBaseRepositoryIT`). Общие настройки схемы всех
+IT (`spring.liquibase.*`, `ddl-auto=validate`) заданы в `AbstractIntegrationTest`,
+поэтому `@DataJpaTest`-слайсы без профиля `test` тоже получают схему из Liquibase
+и не зависят от порядка запуска IT-классов. Unit-слайсы `@DataJpaTest` на H2
+профиль не читают: там Liquibase выключен в тестовом `application.properties`,
 а схему создаёт `ddl-auto` самого теста.
 
 Подробнее: [`docs/testing.md`](docs/testing.md)

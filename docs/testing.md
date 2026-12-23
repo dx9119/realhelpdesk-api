@@ -29,7 +29,7 @@
 
 | | `*Test` (surefire, `make test`) | `*IT` (failsafe, `make verify`) |
 |---|---|---|
-| Контекст Spring | не поднимается: standalone-MockMvc (`MockMvcTester`), MockitoExtension | полный `@SpringBootTest`, профиль `test` |
+| Контекст Spring | не поднимается: standalone-MockMvc (`MockMvcTester`), MockitoExtension | полный `@SpringBootTest` или `@DataJpaTest`-слайс; профиль `test`/общие свойства `AbstractIntegrationTest` |
 | База данных | H2 (embedded) для `@DataJpaTest`-слайсов | PostgreSQL 18, Testcontainers |
 | Миграции | Liquibase выключен, схема — `ddl-auto` самого теста | полный Liquibase + `hibernate validate` |
 | Docker | не нужен | нужен (контейнеры PostgreSQL/MinIO) |
@@ -43,8 +43,10 @@
   `UnsubscribedEmailRepositoryIT`, `NotificationRepositoryIT`,
   `KnowledgeBaseRepositoryIT`, `EmailSendingIT`) — `@DataJpaTest` +
   `@AutoConfigureTestDatabase(replace = NONE)` на PostgreSQL из контейнера.
-  `KnowledgeBaseRepositoryIT` дополнительно активирует профиль `test`: схема
-  приходит из Liquibase, а не из `ddl-auto` слайса.
+  Схему для IT-слайсов создаёт Liquibase: общие `spring.liquibase.*` и
+  `ddl-auto=validate` заданы в `AbstractIntegrationTest`, поэтому слайсы не зависят
+  от порядка запуска IT-классов. `KnowledgeBaseRepositoryIT` дополнительно
+  активирует профиль `test`.
 
 ## Базовый класс интеграционных тестов
 
@@ -59,9 +61,11 @@ classloader'ом; остановку при выходе из JVM делает R
   `@DynamicPropertySource`: Boot не знает `MinioConnectionDetails`, поэтому
   `@ServiceConnection` для него недоступен.
 
-Все контексты работают с одной базой контейнера, поэтому схему создаёт Liquibase
-(`spring.liquibase.*` в `application-test.properties`), а Hibernate её только
-проверяет (`ddl-auto=validate`) — расхождение миграций с entity валит IT.
+Все контексты работают с одной базой контейнера, поэтому схему создаёт Liquibase:
+общие `spring.liquibase.*` (`enabled`, `change-log`, `contexts=schema`) и
+`ddl-auto=validate` заданы в `AbstractIntegrationTest` через `@DynamicPropertySource` —
+это работает и для `@DataJpaTest`-слайсов без профиля `test`. Hibernate схему только
+проверяет — расхождение миграций с entity валит IT.
 Побочный эффект общей БД — возможны утечки данных между IT-классами; при вылете
 очистка добавляется локально в конкретный тест (`@Transactional`-откат слайсов,
 в full-context — точечно).

@@ -20,8 +20,8 @@ import org.testcontainers.utility.DockerImageName;
  * <p>
  * Подключение к PostgreSQL — через {@link ServiceConnection}: Boot публикует datasource из контейнера сам, ручной
  * {@code @DynamicPropertySource} с URL не нужен. Все контексты работают с одной базой контейнера, поэтому схему создаёт
- * Liquibase ({@code spring.liquibase.*} в {@code application-test.properties}), а Hibernate её только проверяет
- * ({@code ddl-auto=validate}) — расхождение миграций с entity валит IT.
+ * Liquibase: общие {@code spring.liquibase.*} и {@code ddl-auto=validate} заданы здесь, чтобы не зависеть от активации
+ * профиля test в {@code @DataJpaTest}-слайсах. Расхождение миграций с entity валит IT.
  * </p>
  *
  * <p>
@@ -58,11 +58,19 @@ public abstract class AbstractIntegrationTest {
         MINIO.start();
     }
 
+    /**
+     * Общие свойства контейнеров и схемы IT. Liquibase включается здесь, а не только в профиле test: иначе
+     * {@code @DataJpaTest}-слайсы без профиля test зависели бы от порядка запуска IT-классов в общем контейнере.
+     */
     @DynamicPropertySource
-    static void minioProperties(DynamicPropertyRegistry registry) {
+    static void sharedProperties(DynamicPropertyRegistry registry) {
         registry.add("minio.endpoint", () -> "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(MINIO_PORT));
         registry.add("minio.access-key", () -> MINIO_USER);
         registry.add("minio.secret-key", () -> MINIO_PASSWORD);
         registry.add("minio.bucket", () -> MINIO_BUCKET);
+        registry.add("spring.liquibase.enabled", () -> "true");
+        registry.add("spring.liquibase.change-log", () -> "classpath:db/changelog/db.changelog-master.xml");
+        registry.add("spring.liquibase.contexts", () -> "schema");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
     }
 }
